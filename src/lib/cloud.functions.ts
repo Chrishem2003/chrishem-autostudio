@@ -25,7 +25,7 @@ const workflowSchema = z.object({
       config: z.record(z.string(), z.string()),
     }),
   ),
-  edges: z.array(z.object({ id: z.string(), from: z.string(), to: z.string() })),
+  edges: z.array(z.object({ id: z.string(), from: z.string(), to: z.string(), branch: z.enum(["yes", "no"]).optional() })),
 });
 
 export type CloudWorkflow = z.infer<typeof workflowSchema>;

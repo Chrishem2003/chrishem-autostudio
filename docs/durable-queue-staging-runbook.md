@@ -103,3 +103,10 @@ The queue flag controls producers, not already queued jobs. Stopping the worker 
 ## Current environment boundary
 
 GitHub CI currently validates the worker code and the migration against a disposable PostgreSQL 16 schema. Unit tests also exercise outbound HTTP preflight rejection for non-HTTP schemes, embedded credentials, unsupported methods, and oversized bodies without allowing a request attempt. It does not authenticate to the user's Supabase project, deploy the application, configure a cron provider, or send a real provider action. Those steps require the project's own deployment access and must be completed in staging before production activation.
+
+## Branching and AI steps
+
+- Apply `supabase/migrations/20261227090000_ai_step_quota.sql` before enabling AI steps.
+- `AUTOSTUDIO_AI_STEPS_ENABLED=true` turns on live AI steps (needs `LOVABLE_API_KEY`). Default is off.
+- In staging, run a flow with a Branch step both ways and confirm only the chosen path records step logs.
+- Paths run one after another. A failure on any path halts the whole run. Loops are still rejected.

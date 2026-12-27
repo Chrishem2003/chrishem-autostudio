@@ -11,7 +11,7 @@ export interface GalleryFlow {
   vertical: string | null;
   publishedAt: string | null;
   nodes: Array<{ id: string; defId: string; x: number; y: number; name: string }>;
-  edges: Array<{ id: string; from: string; to: string }>;
+  edges: Array<{ id: string; from: string; to: string; branch?: "yes" | "no" }>;
 }
 
 /** Public gallery: structure only — step settings are stripped so nothing private leaks. */
@@ -35,7 +35,7 @@ export const listGallery = createServerFn({ method: "GET" }).handler(async (): P
       vertical: r.vertical,
       publishedAt: r.published_at,
       nodes: (f.nodes ?? []).map((n) => ({ id: n.id, defId: n.defId, x: n.x, y: n.y, name: n.name })),
-      edges: (f.edges ?? []).map((e) => ({ id: e.id, from: e.from, to: e.to })),
+      edges: (f.edges ?? []).map((e) => ({ id: e.id, from: e.from, to: e.to, ...(e.branch ? { branch: e.branch } : {}) })),
     };
   });
 });

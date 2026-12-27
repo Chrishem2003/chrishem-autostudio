@@ -13,6 +13,8 @@ export interface WorkflowEdge {
   id: string;
   from: string;
   to: string;
+  /** Which outcome of a Branch step this link follows. Unset for every other step. */
+  branch?: "yes" | "no" | undefined;
 }
 
 export interface Workflow {
@@ -25,6 +27,19 @@ export interface Workflow {
   updatedAt: number;
   /** Cloud automation id once saved to the backend. */
   cloudId?: string | undefined;
+}
+
+/** Builds a link; links out of a Branch step take Yes first, then No. */
+export function makeEdge(
+  from: WorkflowNode,
+  toId: string,
+  existing: readonly WorkflowEdge[],
+): WorkflowEdge {
+  const edge: WorkflowEdge = { id: uid("e"), from: from.id, to: toId };
+  if (from.defId === "logic.branch") {
+    edge.branch = existing.some((e) => e.from === from.id && e.branch === "yes") ? "no" : "yes";
+  }
+  return edge;
 }
 
 export interface RunStep {
@@ -53,11 +68,7 @@ export function workflowFromTemplate(templateId: string): Workflow {
   const nodes = tpl.chain.map((defId, i) =>
     makeNode(defId, 80 + (i % 3) * 300, 80 + Math.floor(i / 3) * 190),
   );
-  const edges: WorkflowEdge[] = nodes.slice(1).map((n, i) => ({
-    id: uid("e"),
-    from: nodes[i]!.id,
-    to: n.id,
-  }));
+  const edges: WorkflowEdge[] = nodes.slice(1).map((n, i) => makeEdge(nodes[i]!, n.id, []));
   return {
     id: uid("wf"),
     name: tpl.name,
@@ -211,11 +222,12 @@ export function exportForN8n(wf: Workflow) {
     }),
     connections: wf.edges.reduce<Record<string, { main: Array<Array<{ node: string; type: string; index: number }>> }>>(
       (acc, e) => {
+        const output = e.branch === "no" ? 1 : 0;
         const from = wf.nodes.find((n) => n.id === e.from);
         const to = wf.nodes.find((n) => n.id === e.to);
         if (!from || !to) return acc;
         acc[from.name] ??= { main: [[]] };
-        acc[from.name]!.main[0]!.push({ node: to.name, type: "main", index: 0 });
+        (acc[from.name]!.main[output] ??= []).push({ node: to.name, type: "main", index: 0 });
         return acc;
       },
       {},
@@ -250,15 +262,29 @@ export function autoLayout(wf: Workflow): Workflow {
   return { ...wf, nodes: wf.nodes.map((n) => byId.get(n.id) ?? n), updatedAt: Date.now() };
 }
 
-/** Connects every unlinked step into one clean chain, in topological order. */
+/**
+ * Appends unlinked steps to the end of the chain. When the flow has more than one
+ * end, or ends in a Branch, the step stays unlinked: guessing a parent could make
+ * it run on a path the user never chose.
+ */
 export function autoChain(wf: Workflow): Workflow {
   const order = orderedNodes(wf);
   const edges = [...wf.edges];
-  for (let i = 0; i < order.length - 1; i += 1) {
-    const from = order[i]!;
-    const to = order[i + 1]!;
-    const linked = edges.some((e) => e.to === to.id);
-    if (!linked) edges.push({ id: uid("e"), from: from.id, to: to.id });
+  const reached = new Set<string>();
+  const reach = (id: string) => {
+    if (reached.has(id)) return;
+    reached.add(id);
+    for (const e of edges) if (e.from === id) reach(e.to);
+  };
+  const start = order.find((n) => NODES[n.defId]?.kind === "trigger") ?? order[0];
+  if (start) reach(start.id);
+  for (const node of order) {
+    if (reached.has(node.id) || edges.some((e) => e.to === node.id)) continue;
+    if (NODES[node.defId]?.kind === "trigger") continue;
+    const ends = order.filter((n) => reached.has(n.id) && !edges.some((e) => e.from === n.id));
+    if (ends.length !== 1 || ends[0]!.defId === "logic.branch") continue;
+    edges.push(makeEdge(ends[0]!, node.id, edges));
+    reach(node.id);
   }
   return { ...wf, edges, updatedAt: Date.now() };
 }

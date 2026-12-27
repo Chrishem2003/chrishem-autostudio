@@ -128,6 +128,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
 
           const execution = await executeFlowSteps({
             nodes: plan.nodes,
+            edges: plan.edges,
             flowName: workflow.name || automation.name,
             userId: automation.user_id,
             mode: "live",

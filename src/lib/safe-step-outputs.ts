@@ -2,13 +2,23 @@ import { NODES } from "@/lib/automation-catalog";
 import { getConnectorActionForNode } from "@/lib/connector-manifests";
 import type { WorkflowNode } from "@/lib/workflow";
 import type { ExecutedStep } from "@/lib/execute-step.server";
+import { AI_OUTPUT_FIELDS, isAiStep, MAX_AI_OUTPUT_CHARS } from "@/lib/ai-steps";
 
 /** Keep only contract-declared scalar output fields at the execution boundary. */
 export function sanitizeStepOutputs(node: WorkflowNode, step: ExecutedStep): ExecutedStep {
   if (!step.outputs) return step;
   const tool = NODES[node.defId]?.tool;
   const action = getConnectorActionForNode(node.defId, tool)?.action;
-  if (node.defId === "logic.filter") {
+  if (isAiStep(node.defId)) {
+    const safe: Record<string, string | number | boolean> = Object.create(null) as Record<string, string | number | boolean>;
+    for (const field of AI_OUTPUT_FIELDS[node.defId]) {
+      const value = step.outputs[field];
+      if (typeof value === "string" && value.length <= MAX_AI_OUTPUT_CHARS) safe[field] = value;
+    }
+    const { outputs: _discarded, ...rest } = step;
+    return Object.keys(safe).length ? { ...rest, outputs: safe } : rest;
+  }
+  if (node.defId === "logic.filter" || node.defId === "logic.branch") {
     const safe: Record<string, string | number | boolean> = Object.create(null) as Record<string, string | number | boolean>;
     if (typeof step.outputs["passed"] === "boolean") safe["passed"] = step.outputs["passed"];
     const { outputs: _discarded, ...rest } = step;

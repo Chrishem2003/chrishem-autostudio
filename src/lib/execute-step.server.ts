@@ -7,6 +7,9 @@ import { NODES } from "@/lib/automation-catalog";
 import { mapFields } from "@/lib/field-mapping";
 import { evaluateFilterCondition, validateFilterCondition } from "@/lib/logic-filter";
 import { getConnectorManifestForNode, validateConnectorActionConfig } from "@/lib/connector-manifests";
+import { aiStepConfigError, isAiStep } from "@/lib/ai-steps";
+import { runAiStep } from "@/lib/ai-steps.server";
+import { isAiStepsEnabled } from "@/lib/runtime-feature-gates";
 import type { WorkflowNode } from "@/lib/workflow";
 
 const GMAIL_GATEWAY = "https://connector-gateway.lovable.dev";
@@ -28,7 +31,11 @@ export type ExecutedStep = {
 export function liveCapabilityError(node: WorkflowNode): string | null {
   const tool = NODES[node.defId]?.tool;
   if (node.defId === "trigger.schedule" || node.defId === "trigger.manual") return null;
-  if (node.defId === "logic.filter") {
+  if (isAiStep(node.defId)) {
+    if (!isAiStepsEnabled()) return "Live AI steps are switched off on this deployment. Keep this flow in Preview until an operator enables them.";
+    return aiStepConfigError(node.defId, node.config);
+  }
+  if (node.defId === "logic.filter" || node.defId === "logic.branch") {
     const evaluated = validateFilterCondition(node.config["condition"] ?? "");
     return evaluated.ok ? null : evaluated.error;
   }
@@ -130,10 +137,13 @@ export async function executeStep(args: {
   }
 
   // Local logic nodes execute deterministically without network calls or credentials.
-  if (node.defId === "logic.filter") {
+  if (node.defId === "logic.filter" || node.defId === "logic.branch") {
     const evaluated = evaluateFilterCondition(node.config["condition"] ?? "", values);
     if (!evaluated.ok) return result("failed", evaluated.error, 0);
-    return result("success", evaluated.passed ? "Filter condition matched; the flow continues." : "Filter condition did not match; remaining steps are skipped.", 0, { passed: evaluated.passed });
+    const detail = node.defId === "logic.branch"
+      ? `Condition ${evaluated.passed ? "matched; following the Yes path." : "did not match; following the No path."}`
+      : evaluated.passed ? "Filter condition matched; the flow continues." : "Filter condition did not match; later steps on this path are skipped.";
+    return result("success", detail, 0, { passed: evaluated.passed });
   }
 
   // This is a local transformation: it never calls a provider or needs a connector.
@@ -149,6 +159,13 @@ export async function executeStep(args: {
 
   const unsupported = liveCapabilityError(node);
   if (unsupported) return result("failed", unsupported, 0);
+
+  if (isAiStep(node.defId)) {
+    const ai = await runAiStep(node.defId, node.config, userId);
+    return ai.ok
+      ? result("success", "AI step completed.", undefined, ai.outputs)
+      : result("failed", ai.error);
+  }
 
   const liveTool = NODES[node.defId]?.tool;
   if (

@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export interface ComposeInput {
   intent: string;
@@ -21,19 +22,29 @@ const GATEWAY = "https://ai.gateway.lovable.dev/v1/responses";
  * offline planner in `intent.ts`.
  */
 export const composeFlow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: ComposeInput) => {
     if (!input || typeof input.intent !== "string" || input.intent.trim().length < 3) {
       throw new Error("Describe the outcome in a sentence.");
     }
     return {
       intent: input.intent.slice(0, 2000),
-      vertical: String(input.vertical ?? "general"),
-      candidates: (input.candidates ?? []).slice(0, 80),
+      vertical: String(input.vertical ?? "general").slice(0, 60),
+      candidates: (input.candidates ?? []).slice(0, 80).map((c) => ({
+        id: String(c.id).slice(0, 80), label: String(c.label).slice(0, 80), kind: String(c.kind).slice(0, 20),
+        tool: String(c.tool).slice(0, 60), summary: String(c.summary).slice(0, 160),
+      })),
     };
   })
-  .handler(async ({ data }): Promise<ComposeResult> => {
+  .handler(async ({ context, data }): Promise<ComposeResult> => {
     const key = process.env["LOVABLE_API_KEY"];
     if (!key) return { ok: false, defIds: [], rationale: "", error: "AI is not configured on this deployment." };
+
+    // Fails closed: no quota record means no paid model call.
+    const { data: usageId, error: quotaError } = await context.supabase.rpc("consume_ai_plan_quota", { _task: "compose_flow" });
+    if (quotaError || !usageId) {
+      return { ok: false, defIds: [], rationale: "", error: "AI planning limit reached or unavailable (20 per hour). The offline planner is available." };
+    }
 
     const catalog = data.candidates
       .map((c) => `${c.id} | ${c.kind} | ${c.tool} | ${c.label} — ${c.summary}`)

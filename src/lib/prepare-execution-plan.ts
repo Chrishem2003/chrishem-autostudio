@@ -1,4 +1,4 @@
-import { planLinearExecution, type ExecutionPlan } from "@/lib/execution-plan";
+import { planExecution, type ExecutionPlan } from "@/lib/execution-plan";
 import { parsePersistedWorkflow, type PersistedWorkflowShape } from "@/lib/persisted-workflow";
 
 export type PreparedExecutionPlan =
@@ -19,7 +19,7 @@ export function preparePersistedExecutionPlan(value: unknown): PreparedExecution
     };
   }
 
-  const plan = planLinearExecution(parsed.data);
+  const plan = planExecution(parsed.data);
   if (plan.error !== null) return { success: false, error: plan.error };
 
   return { success: true, workflow: parsed.data, plan };

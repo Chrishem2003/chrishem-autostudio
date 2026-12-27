@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { executeStep, type ExecutionMode } from "@/lib/execute-step.server";
 import { executeFlowSteps } from "@/lib/execute-flow-steps.server";
 import type { RunStep, WorkflowNode } from "@/lib/workflow";
-import { planLinearExecution } from "@/lib/execution-plan";
+import { planExecution } from "@/lib/execution-plan";
 import { buildRunFinalization } from "@/lib/run-finalization";
 import { enqueueExecutionJob } from "@/lib/execution-job-queue.server";
 import { parsePersistedWorkflow } from "@/lib/persisted-workflow";
@@ -106,7 +106,7 @@ export const executeAutomationFlow = createServerFn({ method: "POST" })
       }
     }
 
-    const executionPlan = planLinearExecution(flow);
+    const executionPlan = planExecution(flow);
     if (executionPlan.error) throw new Error(executionPlan.error);
     const connectedOrder = executionPlan.nodes;
 
@@ -150,6 +150,7 @@ export const executeAutomationFlow = createServerFn({ method: "POST" })
 
     const execution = await executeFlowSteps({
       nodes: connectedOrder,
+      edges: executionPlan.edges,
       flowName: flow.name,
       userId: context.userId,
       mode: data.mode,

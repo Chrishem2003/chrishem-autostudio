@@ -3,7 +3,7 @@ import { z } from "zod";
 /**
  * Runtime boundary for workflow JSON loaded from the database.
  * Database JSON is untrusted even when it was originally written by our UI.
- * Graph semantics are checked separately by planLinearExecution.
+ * Graph semantics are checked separately by planExecution.
  */
 export const MAX_PERSISTED_WORKFLOW_BYTES = 512 * 1024;
 
@@ -21,6 +21,7 @@ const persistedWorkflowShape = z.object({
     id: z.string().min(1).max(120),
     from: z.string().min(1).max(120),
     to: z.string().min(1).max(120),
+    branch: z.enum(["yes", "no"]).optional(),
   })).max(500),
 }).passthrough();
 

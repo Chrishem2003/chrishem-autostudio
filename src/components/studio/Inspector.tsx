@@ -9,9 +9,10 @@ interface Props {
   onRename: (id: string, name: string) => void;
   onConfig: (id: string, key: string, value: string) => void;
   onDisconnect: (edgeId: string) => void;
+  onSetBranch: (edgeId: string, branch: "yes" | "no") => void;
 }
 
-export function Inspector({ workflow, node, onRename, onConfig, onDisconnect }: Props) {
+export function Inspector({ workflow, node, onRename, onConfig, onDisconnect, onSetBranch }: Props) {
   if (!node) {
     return (
       <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
@@ -95,17 +96,29 @@ export function Inspector({ workflow, node, onRename, onConfig, onDisconnect }: 
             <ConnRow key={e.id} label={`from ${nameOf(e.from)}`} onRemove={() => onDisconnect(e.id)} />
           ))}
           {outgoing.map((e) => (
-            <ConnRow key={e.id} label={`to ${nameOf(e.to)}`} onRemove={() => onDisconnect(e.id)} />
+            <div key={e.id} className="space-y-1">
+              <ConnRow label={`to ${nameOf(e.to)}`} onRemove={() => onDisconnect(e.id)} />
+              {node.defId === "logic.branch" ? (
+                <select
+                  aria-label={`Path to ${nameOf(e.to)}`}
+                  value={e.branch ?? ""}
+                  onChange={(ev) => onSetBranch(e.id, ev.target.value as "yes" | "no")}
+                  className="w-full rounded-md border border-input bg-surface-raised px-2 py-1 text-xs"
+                >
+                  <option value="" disabled>Choose Yes or No…</option>
+                  <option value="yes">Yes path</option>
+                  <option value="no">No path</option>
+                </select>
+              ) : null}
+            </div>
           ))}
         </div>
 
         <div className="rounded-lg border border-border bg-surface-raised p-3">
           <p className="mono-label">Data available here</p>
           <p className="mt-1.5 font-mono text-xs leading-relaxed text-muted-foreground">
-            {"{{trigger.payload}}"}
-            <br />
-            {incoming.map((e) => `{{${nameOf(e.from).toLowerCase().replace(/\s+/g, "_")}.output}}`).join("\n") ||
-              "{{previous.output}}"}
+            {incoming.map((e) => `{{steps.${e.from}.<field>}} from ${nameOf(e.from)}`).join("\n") ||
+              "Connect an earlier step to use its output."}
           </p>
         </div>
       </div>

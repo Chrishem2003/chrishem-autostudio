@@ -67,7 +67,7 @@ describe("persisted workflow runtime validation", () => {
     }).success).toBe(false);
   });
   it("rejects duplicate node IDs and invalid graph connections at the planner boundary", async () => {
-    const { planLinearExecution } = await import("../execution-plan");
+    const { planExecution } = await import("../execution-plan");
     const duplicateNodes = {
       name: "Duplicate identifiers",
       nodes: [
@@ -80,7 +80,7 @@ describe("persisted workflow runtime validation", () => {
     // Shape validation accepts well-formed fields; graph planning rejects duplicate IDs.
     expect(parsedDuplicate.success).toBe(true);
     if (parsedDuplicate.success) {
-      expect(planLinearExecution(parsedDuplicate.data).error).toMatch(/missing or duplicate step ID/i);
+      expect(planExecution(parsedDuplicate.data).error).toMatch(/missing or duplicate step ID/i);
     }
 
     const dangling = {
@@ -90,7 +90,7 @@ describe("persisted workflow runtime validation", () => {
     const parsedDangling = parsePersistedWorkflow(dangling);
     expect(parsedDangling.success).toBe(true);
     if (parsedDangling.success) {
-      expect(planLinearExecution(parsedDangling.data).error).toMatch(/invalid connection/i);
+      expect(planExecution(parsedDangling.data).error).toMatch(/invalid connection/i);
     }
   });
 

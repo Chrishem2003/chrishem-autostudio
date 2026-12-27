@@ -35,6 +35,7 @@ import {
   workflowFromTemplate,
   type RunStep,
   type Workflow,
+  makeEdge,
 } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
 
@@ -244,7 +245,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
     update((w) => ({
       ...w,
       nodes: [...w.nodes, node],
-      edges: tail && NODES[defId]?.kind !== "trigger" ? [...w.edges, { id: uid("e"), from: tail.id, to: node.id }] : w.edges,
+      edges: tail && NODES[defId]?.kind !== "trigger" ? [...w.edges, makeEdge(tail, node.id, w.edges)] : w.edges,
     }));
     setSelectedId(node.id);
   };
@@ -263,7 +264,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
       const node = makeNode(s.defId, 60 + i * 300, 110);
       return { ...node, name: s.name, config: { ...s.config } };
     });
-    const edges = nodes.slice(1).map((n, i) => ({ id: uid("e"), from: nodes[i]!.id, to: n.id }));
+    const edges = nodes.slice(1).map((n, i) => makeEdge(nodes[i]!, n.id, []));
     return {
       id: uid("wf"),
       name: plan.intent.length > 46 ? `${plan.intent.slice(0, 46)}…` : plan.intent,
@@ -283,7 +284,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
         const node = makeNode(s.defId, 60 + (startIndex + i) * 300, 110 + (startIndex % 2) * 200);
         return { ...node, name: s.name, config: { ...s.config } };
       });
-      const edges = nodes.slice(1).map((n, i) => ({ id: uid("e"), from: nodes[i]!.id, to: n.id }));
+      const edges = nodes.slice(1).map((n, i) => makeEdge(nodes[i]!, n.id, []));
       update((w) => autoLayout(autoChain({ ...w, nodes: [...w.nodes, ...nodes], edges: [...w.edges, ...edges] })));
       setSelectedId(nodes[0]!.id);
       setTab("map");
@@ -625,7 +626,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
                     update((w) =>
                       w.edges.some((e) => e.from === from && e.to === to)
                         ? w
-                        : { ...w, edges: [...w.edges, { id: uid("e"), from, to }] },
+                        : { ...w, edges: [...w.edges, makeEdge(w.nodes.find((n) => n.id === from)!, to, w.edges)] },
                     )
                   }
                   onDelete={(id) => {
@@ -737,6 +738,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
                 }
                 onConfig={setConfig}
                 onDisconnect={(edgeId) => update((w) => ({ ...w, edges: w.edges.filter((e) => e.id !== edgeId) }))}
+                onSetBranch={(edgeId, branch) => update((w) => ({ ...w, edges: w.edges.map((e) => (e.id === edgeId ? { ...e, branch } : e)) }))}
               />
             ) : null}
           </div>

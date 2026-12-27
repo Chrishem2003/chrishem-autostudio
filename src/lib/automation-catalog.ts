@@ -216,7 +216,7 @@ const BASE_NODES: Record<string, NodeDef> = {
     kind: "logic",
     tool: "Core",
     summary: "Split the flow into parallel paths.",
-    fields: [{ key: "rules", label: "Rules", type: "textarea", placeholder: "hot / warm / cold" }],
+    fields: [{ key: "condition", label: "Condition (Yes / No)", placeholder: '{{steps.<id>.label}} == "urgent"' }],
   },
   "logic.delay": {
     id: "logic.delay",
@@ -248,7 +248,7 @@ const BASE_NODES: Record<string, NodeDef> = {
     kind: "ai",
     tool: "Lovable AI",
     summary: "Route content into categories.",
-    fields: [{ key: "labels", label: "Labels", placeholder: "urgent, billing, spam" }],
+    fields: [{ key: "input", label: "Text to process", type: "textarea", placeholder: "Text, or {{steps.<id>.<field>}}" }, { key: "labels", label: "Labels", placeholder: "urgent, billing, spam" }],
   },
   "ai.extract": {
     id: "ai.extract",
@@ -256,7 +256,7 @@ const BASE_NODES: Record<string, NodeDef> = {
     kind: "ai",
     tool: "Lovable AI",
     summary: "Pull structured fields out of messy text.",
-    fields: [{ key: "schema", label: "Fields", placeholder: "name, amount, due_date" }],
+    fields: [{ key: "input", label: "Text to process", type: "textarea", placeholder: "Text, or {{steps.<id>.<field>}}" }, { key: "schema", label: "Fields", placeholder: "name, amount, due_date" }],
   },
   "ai.summarize": {
     id: "ai.summarize",
@@ -264,7 +264,7 @@ const BASE_NODES: Record<string, NodeDef> = {
     kind: "ai",
     tool: "Lovable AI",
     summary: "Condense long content into a brief.",
-    fields: [{ key: "style", label: "Style", type: "select", options: ["Bullets", "Executive", "One line"] }],
+    fields: [{ key: "input", label: "Text to process", type: "textarea", placeholder: "Text, or {{steps.<id>.<field>}}" }, { key: "style", label: "Style", type: "select", options: ["Bullets", "Executive", "One line"] }],
   },
   "ai.agent": {
     id: "ai.agent",
@@ -426,7 +426,7 @@ const BASE_NODES: Record<string, NodeDef> = {
     kind: "ai",
     tool: "Lovable AI",
     summary: "Translate content for any market.",
-    fields: [{ key: "target", label: "Target language", placeholder: "Swahili" }],
+    fields: [{ key: "input", label: "Text to process", type: "textarea", placeholder: "Text, or {{steps.<id>.<field>}}" }, { key: "target", label: "Target language", placeholder: "Swahili" }],
   },
   "ai.sentiment": {
     id: "ai.sentiment",

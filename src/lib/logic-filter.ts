@@ -4,13 +4,15 @@
  */
 export type FilterResult = { ok: true; passed: boolean } | { ok: false; error: string };
 const MAX_CONDITION_LENGTH = 2_000;
+const REF = /__ref\d+__/g;
 const QUOTED = /^(["'])([\s\S]*)\1$/;
 function operand(raw: string, values?: Readonly<Record<string, string | number | boolean>>): string {
   const value = raw.trim();
   const quoted = QUOTED.exec(value);
-  if (quoted) return quoted[2]!.replace(/\\(["'\\])/g, "$1");
-  if (values && Object.prototype.hasOwnProperty.call(values, value)) return String(values[value]);
-  return value;
+  const text = quoted ? quoted[2]!.replace(/\\(["'\\])/g, "$1") : value;
+  if (!quoted && values && Object.prototype.hasOwnProperty.call(values, text)) return String(values[text]);
+  // Bound step values are filled in only now, after the expression has been split.
+  return text.replace(REF, (ref) => (values && Object.prototype.hasOwnProperty.call(values, ref) ? String(values[ref]) : ref));
 }
 export function validateFilterCondition(source: string): { ok: true } | { ok: false; error: string } {
   const condition = source.trim();
@@ -21,6 +23,7 @@ export function validateFilterCondition(source: string): { ok: true } | { ok: fa
   if (!match) return { ok: false, error: 'Use a supported condition, for example: score >= 70, status == "ready", or message contains "urgent".' };
   if ([">", ">=", "<", "<="].includes(match[2]!)) {
     const right = operand(match[3]!);
+    if (/__ref\d+__|\{\{/.test(right)) return { ok: true };
     if (!right.trim() || !Number.isFinite(Number(right))) return { ok: false, error: "Numeric comparisons require a finite number on the right side." };
   }
   return { ok: true };
@@ -38,7 +41,9 @@ export function evaluateFilterCondition(source: string, values?: Readonly<Record
   if (!match) return { ok: false, error: 'Use a supported condition, for example: score >= 70, status == "ready", or message contains "urgent".' };
   const left = operand(match[1]!, values);
   const operator = match[2]!.toLowerCase();
-  const right = operand(match[3]!);
+  // Only bound step values apply on the right; bare words there stay literal.
+  const refs = values && Object.fromEntries(Object.entries(values).filter(([name]) => /^__ref\d+__$/.test(name)));
+  const right = operand(match[3]!, refs);
   if (operator === "==" || operator === "!=") {
     const equal = left === right;
     return { ok: true, passed: operator === "==" ? equal : !equal };

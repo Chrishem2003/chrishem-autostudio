@@ -52,7 +52,7 @@ describe("shared persisted execution preflight", () => {
     expect(result.success).toBe(false);
     if (!result.success) expect(result.error).toMatch(/not an earlier step|not a declared output/i);
   });
-  it("rejects branching graphs instead of flattening them into a false execution order", () => {
+  it("rejects a Yes/No link that does not leave a Branch step", () => {
     const result = preparePersistedExecutionPlan({
       ...valid,
       nodes: [
@@ -62,11 +62,11 @@ describe("shared persisted execution preflight", () => {
       ],
       edges: [
         { id: "edge-1", from: "trigger", to: "request" },
-        { id: "edge-2", from: "trigger", to: "second-request" },
+        { id: "edge-2", from: "trigger", to: "second-request", branch: "yes" },
       ],
     });
     expect(result.success).toBe(false);
-    if (!result.success) expect(result.error).toMatch(/branching is not supported/i);
+    if (!result.success) expect(result.error).toMatch(/Yes or No/);
   });
 
   it("rejects duplicate step IDs before any execution plan is accepted", () => {

@@ -11,3 +11,7 @@ export function isDurableQueueEnabled(env: RuntimeEnvironment = process.env): bo
 export function isOutboundTransportReady(env: RuntimeEnvironment = process.env): boolean {
   return env["AUTOSTUDIO_OUTBOUND_TRANSPORT_READY"] === "true";
 }
+
+export function isAiStepsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env["AUTOSTUDIO_AI_STEPS_ENABLED"] === "true";
+}

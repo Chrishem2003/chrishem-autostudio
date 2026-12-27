@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, it } from "bun:test";
-import { planLinearExecution } from "../execution-plan";
+import { planExecution } from "../execution-plan";
 
 const node = (id: string, defId = "action.http") => ({
   id, defId, x: 0, y: 0, name: id, config: {},
@@ -12,7 +12,7 @@ const flow = (nodes: ReturnType<typeof node>[], pairs: Array<[string, string]>) 
 
 describe("linear live execution planner", () => {
   it("orders a valid chain from its trigger rather than canvas order", () => {
-    const result = planLinearExecution(flow(
+    const result = planExecution(flow(
       [node("last"), node("trigger", "trigger.webhook"), node("middle")],
       [["trigger", "middle"], ["middle", "last"]],
     ));
@@ -21,29 +21,30 @@ describe("linear live execution planner", () => {
   });
 
   it("rejects disconnected steps instead of silently skipping them", () => {
-    const result = planLinearExecution(flow(
+    const result = planExecution(flow(
       [node("trigger", "trigger.webhook"), node("action"), node("orphan")],
       [["trigger", "action"]],
     ));
-    expect(result.error).toMatch(/connected chain|disconnected/i);
+    expect(result.error).toMatch(/connected to it|disconnected/i);
   });
 
-  it("rejects branching until branch semantics are implemented", () => {
-    const result = planLinearExecution(flow(
+  it("accepts fan-out and orders every step after its inputs", () => {
+    const result = planExecution(flow(
       [node("trigger", "trigger.webhook"), node("left"), node("right")],
       [["trigger", "left"], ["trigger", "right"]],
     ));
-    expect(result.error).toMatch(/branching|chain/i);
+    expect(result.error).toBeNull();
+    expect(result.nodes.map((entry) => entry.id)).toEqual(["trigger", "left", "right"]);
   });
 
   it("rejects cycles and malformed connections", () => {
-    const cycle = planLinearExecution(flow(
+    const cycle = planExecution(flow(
       [node("trigger", "trigger.webhook"), node("action")],
       [["trigger", "action"], ["action", "trigger"]],
     ));
     expect(cycle.error).toBeTruthy();
 
-    const dangling = planLinearExecution(flow(
+    const dangling = planExecution(flow(
       [node("trigger", "trigger.webhook")],
       [["trigger", "missing"]],
     ));
@@ -58,7 +59,7 @@ describe("linear live execution planner", () => {
       ],
       [["trigger", "email"]],
     );
-    expect(planLinearExecution(invalid).error).toMatch(/not a declared output|not an earlier step/i);
+    expect(planExecution(invalid).error).toMatch(/not a declared output|not an earlier step/i);
   });
 
   it("accepts declared mapping references from an earlier HTTP step", () => {
@@ -70,7 +71,7 @@ describe("linear live execution planner", () => {
       ],
       [["trigger", "request"], ["request", "email"]],
     );
-    const result = planLinearExecution(valid);
+    const result = planExecution(valid);
     expect(result.error).toBeNull();
     expect(result.nodes.map((entry) => entry.id)).toEqual(["trigger", "request", "email"]);
   });
@@ -82,13 +83,13 @@ describe("linear live execution planner", () => {
       ],
       edges: [],
     };
-    expect(planLinearExecution(malformed).error).toMatch(/malformed/i);
+    expect(planExecution(malformed).error).toMatch(/malformed/i);
   });
 
   it("rejects non-string persisted configuration values without throwing", () => {
     const malformed = flow([node("trigger", "trigger.webhook"), node("action")], [["trigger", "action"]]);
     malformed.nodes[1].config = { body: { nested: "unexpected object" } };
-    expect(planLinearExecution(malformed).error).toMatch(/invalid configuration values/i);
+    expect(planExecution(malformed).error).toMatch(/invalid configuration values/i);
   });
 
   it("rejects duplicate connection IDs even when endpoints differ", () => {
@@ -99,11 +100,11 @@ describe("linear live execution planner", () => {
         { id: "same", from: "middle", to: "last" },
       ],
     };
-    expect(planLinearExecution(malformed).error).toMatch(/duplicate connection IDs/i);
+    expect(planExecution(malformed).error).toMatch(/duplicate connection IDs/i);
   });
 
   it("requires exactly one trigger", () => {
-    const result = planLinearExecution(flow(
+    const result = planExecution(flow(
       [node("trigger-a", "trigger.webhook"), node("trigger-b", "trigger.schedule")],
       [["trigger-a", "trigger-b"]],
     ));

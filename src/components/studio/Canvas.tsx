@@ -210,6 +210,11 @@ export function Canvas({
                   className={workflow.live ? "edge-live" : undefined}
                   style={{ pointerEvents: "none" }}
                 />
+                {e.branch && !hovered ? (
+                  <text x={m.x} y={m.y - 6} textAnchor="middle" fontSize={11} fontWeight={600} fill={stroke}>
+                    {e.branch === "yes" ? "Yes" : "No"}
+                  </text>
+                ) : null}
                 {hovered ? (
                   <g className="cursor-pointer" onPointerDown={(ev) => ev.stopPropagation()} onClick={() => onDeleteEdge(e.id)}>
                     <circle cx={m.x} cy={m.y} r={10} fill="var(--card)" stroke={stroke} strokeWidth={1.5} />
