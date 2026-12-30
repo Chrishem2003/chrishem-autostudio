@@ -122,3 +122,14 @@ The following official product documentation was checked after the initial scan.
 4. The next major engineering step after isolated staging is to implement the policy/approval persistence and worker enforcement path, followed by economic reservation/settlement and outcome evidence. Avoid a UI-only approval mock.
 
 This remains a fast public documentation review, not private-source reverse engineering or a complete vendor feature audit. Recheck plan availability and current product behavior before making public competitive claims.
+
+
+### Zapier primary-source cross-check
+
+Zapier's official Human in the Loop documentation confirms that Classic Zaps can pause for a reviewer to approve, decline, or edit submitted content, and that these events can be reviewed in the audit log. Zapier's audit-log documentation also lists approval and review lifecycle events. These are existing market capabilities, not AutoStudio inventions:
+
+- https://help.zapier.com/hc/en-us/articles/38733184458765-Use-Human-in-the-Loop-to-pause-Classic-Zaps-pending-human-review
+- https://help.zapier.com/hc/en-us/articles/38731463206029-Request-approval-to-keep-your-workflow-running-with-Human-in-the-Loop
+- https://help.zapier.com/hc/en-us/articles/13295074298125-Use-the-audit-log-to-review-your-account-activity
+
+The design lesson is to bind any future AutoStudio approval to the exact canonical action payload and execution context, record reviewer identity and decision evidence, enforce separation of duties and expiry, and reject stale approvals after any mutation. This remains a proposed AutoStudio design until persistent records and worker-side enforcement are implemented and tested.
