@@ -226,3 +226,99 @@ export function getConnectorCapabilityLabel(defId: string, tool?: string): strin
   if (manifest.verification === "user-initiated-test-send") return "Test email required";
   return manifest.truthLabel;
 }
+
+
+export type CatalogCapabilityStatus =
+  | "catalog-only"
+  | "user-verification-required"
+  | "deployment-gated";
+
+export interface CatalogCapabilityRecord {
+  nodeId: string;
+  label: string;
+  tool: string;
+  kind: import("./automation-catalog").NodeKind;
+  status: CatalogCapabilityStatus;
+  capabilityLabel: string;
+  connectorId: string | null;
+  actionId: string | null;
+  verification: ConnectorVerification | null;
+  runtime: ConnectorRuntime | null;
+  sideEffect: ConnectorSideEffect | null;
+  idempotency: ConnectorIdempotency | null;
+  timeoutSeconds: number | null;
+  requiredConfig: readonly string[];
+  optionalConfig: readonly string[];
+  requiredChecks: readonly string[];
+}
+
+/**
+ * Build a truthful, machine-readable inventory from the node catalogue and the
+ * reviewed connector contracts. Catalogue presence alone never means that an
+ * external integration can execute.
+ *
+ * This is safe to expose as capability metadata: it contains no user config,
+ * connection state, credentials, or provider response data.
+ */
+export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
+  const { NODES } = requireAutomationCatalog();
+  return Object.values(NODES)
+    .filter((node) => node.kind === "action" || Boolean(getConnectorActionForNode(node.id, node.tool)))
+    .map((node) => {
+      const resolved = getConnectorActionForNode(node.id, node.tool);
+      if (!resolved) {
+        return {
+          nodeId: node.id,
+          label: node.label,
+          tool: node.tool,
+          kind: node.kind,
+          status: "catalog-only" as const,
+          capabilityLabel: "Catalog only",
+          connectorId: null,
+          actionId: null,
+          verification: null,
+          runtime: null,
+          sideEffect: null,
+          idempotency: null,
+          timeoutSeconds: null,
+          requiredConfig: [],
+          optionalConfig: [],
+          requiredChecks: [],
+        };
+      }
+
+      const { manifest, action } = resolved;
+      const status: CatalogCapabilityStatus = manifest.runtime === "deployment-gated"
+        ? "deployment-gated"
+        : manifest.verification === "user-initiated-test-send"
+          ? "user-verification-required"
+          : "deployment-gated";
+
+      return {
+        nodeId: node.id,
+        label: node.label,
+        tool: node.tool,
+        kind: node.kind,
+        status,
+        capabilityLabel: getConnectorCapabilityLabel(node.id, node.tool) ?? manifest.truthLabel,
+        connectorId: manifest.id,
+        actionId: action.id,
+        verification: manifest.verification,
+        runtime: manifest.runtime,
+        sideEffect: action.sideEffect,
+        idempotency: action.idempotency,
+        timeoutSeconds: action.timeoutSeconds,
+        requiredConfig: action.requiredConfig,
+        optionalConfig: action.optionalConfig,
+        requiredChecks: manifest.requiredChecks,
+      };
+    })
+    .sort((a, b) => a.tool.localeCompare(b.tool) || a.label.localeCompare(b.label) || a.nodeId.localeCompare(b.nodeId));
+}
+
+/** Keep the registry independent of UI code while avoiding a second capability catalogue. */
+function requireAutomationCatalog(): typeof import("./automation-catalog") {
+  // Static import is intentionally resolved at module load; this helper exists
+  // only to keep the dependency direction explicit in this registry.
+  return automationCatalog;
+}
