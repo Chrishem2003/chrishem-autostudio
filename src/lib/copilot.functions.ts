@@ -1,4 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
+import { NODES } from "./automation-catalog";
+import { validatePlannerStepIds } from "./copilot-plan";
 
 export interface ComposeInput {
   intent: string;
@@ -28,7 +30,19 @@ export const composeFlow = createServerFn({ method: "POST" })
     return {
       intent: input.intent.slice(0, 2000),
       vertical: String(input.vertical ?? "general"),
-      candidates: (input.candidates ?? []).slice(0, 80),
+      candidates: (Array.isArray(input.candidates) ? input.candidates : [])
+        .filter((candidate) => candidate && typeof candidate.id === "string" && Object.hasOwn(NODES, candidate.id))
+        .slice(0, 80)
+        .map(({ id }) => {
+          const definition = NODES[id]!;
+          return {
+            id: definition.id,
+            label: definition.label,
+            kind: definition.kind,
+            tool: definition.tool,
+            summary: definition.summary,
+          };
+        }),
     };
   })
   .handler(async ({ data }): Promise<ComposeResult> => {
@@ -84,13 +98,19 @@ export const composeFlow = createServerFn({ method: "POST" })
           .map((c) => c.text ?? "")
           .join("");
 
-      const jsonSlice = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-      const plan = JSON.parse(jsonSlice) as { defIds?: unknown; rationale?: unknown };
-      const allowed = new Set(data.candidates.map((c) => c.id));
-      const defIds = Array.isArray(plan.defIds)
-        ? plan.defIds.filter((id): id is string => typeof id === "string" && allowed.has(id)).slice(0, 8)
-        : [];
-      if (defIds.length === 0) return { ok: false, defIds: [], rationale: "", error: "AI returned no usable steps." };
+      const plan = JSON.parse(text.trim()) as { defIds?: unknown; rationale?: unknown };
+      const defIds = validatePlannerStepIds(
+        plan.defIds,
+        data.candidates.map((candidate) => candidate.id),
+      );
+      if (!defIds) {
+        return {
+          ok: false,
+          defIds: [],
+          rationale: "",
+          error: "AI returned an invalid workflow structure. The offline planner is available.",
+        };
+      }
       return { ok: true, defIds, rationale: typeof plan.rationale === "string" ? plan.rationale : "" };
     } catch (err) {
       return {
