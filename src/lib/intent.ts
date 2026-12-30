@@ -5,6 +5,9 @@ export interface PlannedStep {
   name: string;
   config: Record<string, string>;
   reason: string;
+  /** Position of the step this one follows; the previous step when unset. */
+  after?: number | undefined;
+  branch?: "yes" | "no" | undefined;
 }
 
 export interface Plan {

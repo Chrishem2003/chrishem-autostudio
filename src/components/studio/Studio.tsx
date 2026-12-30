@@ -11,6 +11,7 @@ import { Palette } from "@/components/studio/Palette";
 import { Inspector } from "@/components/studio/Inspector";
 import { RunPanel } from "@/components/studio/RunPanel";
 import { CopilotBar } from "@/components/studio/CopilotBar";
+import { planGraph } from "@/lib/plan-graph";
 import { ThemeToggle } from "@/components/studio/ThemeToggle";
 import { TimeTravelPanel } from "@/components/studio/TimeTravelPanel";
 import { HealingPanel } from "@/components/studio/HealingPanel";
@@ -260,11 +261,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
   };
 
   const buildPlanWorkflow = (plan: Plan): Workflow => {
-    const nodes = plan.steps.map((s, i) => {
-      const node = makeNode(s.defId, 60 + i * 300, 110);
-      return { ...node, name: s.name, config: { ...s.config } };
-    });
-    const edges = nodes.slice(1).map((n, i) => makeEdge(nodes[i]!, n.id, []));
+    const { nodes, edges } = planGraph(plan);
     return {
       id: uid("wf"),
       name: plan.intent.length > 46 ? `${plan.intent.slice(0, 46)}…` : plan.intent,
@@ -280,11 +277,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
     if (plan.steps.length === 0) return;
     if (mode === "append" && active) {
       const startIndex = active.nodes.length;
-      const nodes = plan.steps.map((s, i) => {
-        const node = makeNode(s.defId, 60 + (startIndex + i) * 300, 110 + (startIndex % 2) * 200);
-        return { ...node, name: s.name, config: { ...s.config } };
-      });
-      const edges = nodes.slice(1).map((n, i) => makeEdge(nodes[i]!, n.id, []));
+      const { nodes, edges } = planGraph(plan, 60 + startIndex * 300, 110 + (startIndex % 2) * 200);
       update((w) => autoLayout(autoChain({ ...w, nodes: [...w.nodes, ...nodes], edges: [...w.edges, ...edges] })));
       setSelectedId(nodes[0]!.id);
       setTab("map");

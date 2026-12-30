@@ -32,21 +32,20 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
     setBusy(true);
     const fallback = planFromIntent(value, vertical);
     try {
-      const res = await compose({ data: { intent: value, vertical, candidates: candidatesFor(value) } });
-      if (res.ok && res.defIds.length) {
+      const res = await compose({ data: { intent: value, vertical, candidateIds: candidatesFor(value).map((c) => c.id) } });
+      if (res.ok) {
         setPlan({
           intent: value,
           source: "ai",
-          notes: [res.rationale].filter(Boolean),
-          steps: res.defIds.map((defId) => ({
-            defId,
-            name: NODES[defId]?.label ?? defId,
-            config: fallback.steps.find((s) => s.defId === defId)?.config ?? {},
-            reason: NODES[defId]?.summary ?? "",
+          notes: [res.plan.rationale, ...res.plan.questions.map((q) => `To finish: ${q}`)].filter(Boolean),
+          steps: res.plan.steps.map((step) => ({
+            ...step,
+            name: NODES[step.defId]?.label ?? step.defId,
+            reason: NODES[step.defId]?.summary ?? "",
           })),
         });
       } else {
-        setPlan({ ...fallback, notes: [...fallback.notes, res.error ?? "AI unavailable; using the offline planner."] });
+        setPlan({ ...fallback, notes: [...fallback.notes, res.error] });
       }
     } catch {
       setPlan({ ...fallback, notes: [...fallback.notes, "AI planner unavailable; a local fallback plan was created."] });
@@ -135,6 +134,7 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                 <li key={`${s.defId}-${i}`} className="flex items-start gap-2 text-xs">
                   <span className={cn("mt-1.5 size-1.5 shrink-0 rounded-full", KIND_STYLE[kind].dot)} />
                   <span className="font-medium">{s.name}</span>
+                  {s.branch ? <span className="mono-label">{s.branch === "yes" ? "if yes" : "if no"}</span> : null}
                   {currentDefIds.length > 0 ? (
                     <span className={cn("rounded px-1 text-[9px] font-semibold uppercase", isNew ? "bg-action/15 text-action" : "bg-muted text-muted-foreground")}>
                       {isNew ? "new" : "exists"}
@@ -146,7 +146,9 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
             })}
           </ol>
           {plan.notes.length ? (
-            <p className="mt-2 text-[11px] text-muted-foreground">{plan.notes.join(" ")}</p>
+            <ul className="mt-2 space-y-0.5 text-[11px] text-muted-foreground">
+              {plan.notes.map((note) => <li key={note}>{note}</li>)}
+            </ul>
           ) : null}
         </div>
       ) : null}
