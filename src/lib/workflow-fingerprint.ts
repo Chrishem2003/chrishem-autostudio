@@ -33,7 +33,7 @@ export function fingerprintWorkflow(workflow: unknown): string {
 /** Fail closed for legacy, malformed, or edited queued workflow requests. */
 export function matchesWorkflowFingerprint(payload: unknown, workflow: unknown): boolean {
   if (!payload || typeof payload !== "object" || Array.isArray(payload)) return false;
-  const fingerprint = (payload as Record<string, unknown>).workflowFingerprint;
+  const fingerprint = (payload as Record<string, unknown>)[workflowFingerprint];
   if (typeof fingerprint !== "string" || !/^[a-f0-9]{64}$/.test(fingerprint)) return false;
   try { return fingerprint === fingerprintWorkflow(workflow); } catch { return false; }
 }
