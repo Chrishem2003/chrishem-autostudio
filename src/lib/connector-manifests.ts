@@ -1,3 +1,5 @@
+import * as automationCatalog from "./automation-catalog";
+
 /**
  * Reviewed connector capability registry.
  *
@@ -14,6 +16,8 @@ export type ConnectorRuntime = "available-after-preflight" | "deployment-gated";
 
 export type ConnectorSideEffect = "external-message" | "arbitrary-http-request";
 export type ConnectorIdempotency = "provider-managed" | "not-guaranteed" | "safe-methods-only";
+export type ConnectorDataExposure = "recipient-content" | "user-selected-destination";
+export type ConnectorReversibility = "not-reversible-by-autostudio" | "provider-dependent";
 
 export interface ConnectorActionContract {
   /** Stable action identifier; not a marketing/catalog label. */
@@ -26,6 +30,10 @@ export interface ConnectorActionContract {
   optionalConfig: readonly string[];
   sideEffect: ConnectorSideEffect;
   idempotency: ConnectorIdempotency;
+  /** Where customer data can leave the AutoStudio trust boundary. */
+  dataExposure: ConnectorDataExposure;
+  /** Whether AutoStudio can reliably reverse the external effect. */
+  reversibility: ConnectorReversibility;
   /** Upper bound used by the executor/transport, in seconds. */
   timeoutSeconds: number;
   output: {
@@ -65,6 +73,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       optionalConfig: ["subject", "body"],
       sideEffect: "external-message",
       idempotency: "provider-managed",
+      dataExposure: "recipient-content",
+      reversibility: "not-reversible-by-autostudio",
       timeoutSeconds: 30,
       output: { fields: ["accepted", "providerMessageId"], description: "Provider acceptance result and optional provider message ID; does not guarantee recipient delivery." },
     }],
@@ -93,6 +103,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       optionalConfig: ["channel", "message", "fields"],
       sideEffect: "external-message",
       idempotency: "not-guaranteed",
+      dataExposure: "recipient-content",
+      reversibility: "not-reversible-by-autostudio",
       timeoutSeconds: 30,
       output: { fields: ["httpStatus"], description: "Webhook HTTP acceptance result; provider-side delivery may differ." },
     }],
@@ -121,6 +133,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       optionalConfig: ["method", "body", "timeout"],
       sideEffect: "arbitrary-http-request",
       idempotency: "safe-methods-only",
+      dataExposure: "user-selected-destination",
+      reversibility: "provider-dependent",
       timeoutSeconds: 30,
       output: { fields: ["httpStatus"], description: "HTTP status only; response bodies and credentials are not exposed to downstream mappings." },
     }],
@@ -226,3 +240,136 @@ export function getConnectorCapabilityLabel(defId: string, tool?: string): strin
   if (manifest.verification === "user-initiated-test-send") return "Test email required";
   return manifest.truthLabel;
 }
+
+
+export type CatalogCapabilityStatus =
+  | "catalog-only"
+  | "user-verification-required"
+  | "deployment-gated";
+
+export type ExecutionRiskLevel = "unsupported" | "blocked" | "elevated" | "controlled";
+
+export interface ExecutionRiskProfile {
+  level: ExecutionRiskLevel;
+  label: string;
+  reason: string;
+  humanReviewRecommended: boolean;
+}
+
+/** Conservative risk summary derived only from reviewed action contracts. */
+export function getActionExecutionRisk(defId: string, tool?: string): ExecutionRiskProfile {
+  const resolved = getConnectorActionForNode(defId, tool);
+  if (!resolved) return {
+    level: "unsupported", label: "Not execution-ready",
+    reason: "No reviewed live action contract exists.", humanReviewRecommended: true,
+  };
+  const { manifest, action } = resolved;
+  if (manifest.runtime === "deployment-gated") return {
+    level: "blocked", label: "Blocked by deployment gate",
+    reason: manifest.requiredChecks.join("; "), humanReviewRecommended: true,
+  };
+  if (action.idempotency === "not-guaranteed" || action.sideEffect === "arbitrary-http-request") return {
+    level: "elevated", label: "Elevated side-effect risk",
+    reason: "The action can affect an external system and safe replay is not guaranteed.", humanReviewRecommended: true,
+  };
+  if (action.sideEffect === "external-message") return {
+    level: "controlled", label: "External side effect",
+    reason: "This action sends a message outside AutoStudio; verify recipient and content before enabling it.", humanReviewRecommended: true,
+  };
+  return {
+    level: "controlled", label: "Controlled action",
+    reason: "A reviewed action contract exists; runtime verification still applies.", humanReviewRecommended: false,
+  };
+}
+
+export interface CatalogCapabilityRecord {
+  nodeId: string;
+  label: string;
+  tool: string;
+  kind: import("./automation-catalog").NodeKind;
+  status: CatalogCapabilityStatus;
+  capabilityLabel: string;
+  connectorId: string | null;
+  actionId: string | null;
+  verification: ConnectorVerification | null;
+  runtime: ConnectorRuntime | null;
+  sideEffect: ConnectorSideEffect | null;
+  idempotency: ConnectorIdempotency | null;
+  dataExposure: ConnectorDataExposure | null;
+  reversibility: ConnectorReversibility | null;
+  timeoutSeconds: number | null;
+  requiredConfig: readonly string[];
+  optionalConfig: readonly string[];
+  requiredChecks: readonly string[];
+  risk: ExecutionRiskProfile;
+}
+
+/**
+ * Build a truthful, machine-readable inventory from the node catalogue and the
+ * reviewed connector contracts. Catalogue presence alone never means that an
+ * external integration can execute.
+ *
+ * This is safe to expose as capability metadata: it contains no user config,
+ * connection state, credentials, or provider response data.
+ */
+export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
+  return Object.values(automationCatalog.NODES)
+    .filter((node) => node.kind === "action" || Boolean(getConnectorActionForNode(node.id, node.tool)))
+    .map((node) => {
+      const resolved = getConnectorActionForNode(node.id, node.tool);
+      if (!resolved) {
+        return {
+          nodeId: node.id,
+          label: node.label,
+          tool: node.tool,
+          kind: node.kind,
+          status: "catalog-only" as const,
+          capabilityLabel: "Catalog only",
+          connectorId: null,
+          actionId: null,
+          verification: null,
+          runtime: null,
+          sideEffect: null,
+          idempotency: null,
+          dataExposure: null,
+          reversibility: null,
+          timeoutSeconds: null,
+          requiredConfig: [],
+          optionalConfig: [],
+          requiredChecks: [],
+          risk: getActionExecutionRisk(node.id, node.tool),
+        };
+      }
+
+      const { manifest, action } = resolved;
+      const status: CatalogCapabilityStatus = manifest.runtime === "deployment-gated"
+        ? "deployment-gated"
+        : manifest.verification === "user-initiated-test-send"
+          ? "user-verification-required"
+          : "deployment-gated";
+
+      return {
+        nodeId: node.id,
+        label: node.label,
+        tool: node.tool,
+        kind: node.kind,
+        status,
+        capabilityLabel: getConnectorCapabilityLabel(node.id, node.tool) ?? manifest.truthLabel,
+        connectorId: manifest.id,
+        actionId: action.id,
+        verification: manifest.verification,
+        runtime: manifest.runtime,
+        sideEffect: action.sideEffect,
+        idempotency: action.idempotency,
+        dataExposure: action.dataExposure,
+        reversibility: action.reversibility,
+        timeoutSeconds: action.timeoutSeconds,
+        requiredConfig: action.requiredConfig,
+        optionalConfig: action.optionalConfig,
+        requiredChecks: manifest.requiredChecks,
+        risk: getActionExecutionRisk(node.id, node.tool),
+      };
+    })
+    .sort((a, b) => a.tool.localeCompare(b.tool) || a.label.localeCompare(b.label) || a.nodeId.localeCompare(b.nodeId));
+}
+

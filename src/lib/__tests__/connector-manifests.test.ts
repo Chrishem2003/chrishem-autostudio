@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, it } from "bun:test";
-import { CONNECTOR_MANIFESTS, getConnectorActionForNode, getConnectorCapabilityLabel, getConnectorManifestForNode, validateConnectorActionConfig } from "../connector-manifests";
+import { CONNECTOR_MANIFESTS, getConnectorActionForNode, getConnectorCapabilityLabel, getConnectorManifestForNode, getActionExecutionRisk, validateConnectorActionConfig } from "../connector-manifests";
 
 describe("connector manifests", () => {
   it("limits the registry to implemented execution paths", () => {
@@ -41,6 +41,8 @@ describe("connector manifests", () => {
       expect(manifest.actions.length).toBeGreaterThan(0);
       for (const action of manifest.actions) {
         expect(action.nodeIds.length).toBeGreaterThan(0);
+        expect(["recipient-content", "user-selected-destination"]).toContain(action.dataExposure);
+        expect(["not-reversible-by-autostudio", "provider-dependent"]).toContain(action.reversibility);
         expect(action.timeoutSeconds).toBeGreaterThan(0);
         expect(action.timeoutSeconds).toBeLessThanOrEqual(60);
         expect(action.output.fields.length).toBeGreaterThan(0);
@@ -76,6 +78,31 @@ describe("connector manifests", () => {
     expect(validateConnectorActionConfig("action.http", { url: "https://example.com", method: "DELETE", timeout: "30" })).toBeNull();
     expect(validateConnectorActionConfig("action.http", { url: "https://example.com", timeout: "1.5" })).toBeNull();
     expect(validateConnectorActionConfig("action.http", { url: "https://example.com", timeout: "1e1" })).toContain("timeout");
+  });
+
+  it("declares outbound data boundaries and honest reversal limits", () => {
+    const gmail = getConnectorActionForNode("action.gmail")?.action;
+    const webhook = getConnectorActionForNode("action.slack", "Slack")?.action;
+    const http = getConnectorActionForNode("action.http")?.action;
+    expect(gmail?.dataExposure).toBe("recipient-content");
+    expect(gmail?.reversibility).toBe("not-reversible-by-autostudio");
+    expect(webhook?.dataExposure).toBe("recipient-content");
+    expect(webhook?.reversibility).toBe("not-reversible-by-autostudio");
+    expect(http?.dataExposure).toBe("user-selected-destination");
+    expect(http?.reversibility).toBe("provider-dependent");
+  });
+
+  it("classifies unknown, deployment-gated and external-message actions conservatively", () => {
+    expect(getActionExecutionRisk("action.crm", "HubSpot").level).toBe("unsupported");
+    expect(getActionExecutionRisk("action.http", "HTTP").level).toBe("blocked");
+    expect(getActionExecutionRisk("app.slack.create.message", "Slack").humanReviewRecommended).toBe(true);
+    expect(getActionExecutionRisk("action.gmail", "Gmail").level).toBe("controlled");
+  });
+
+  it("never describes an external message as side-effect free", () => {
+    const profile = getActionExecutionRisk("action.gmail", "Gmail");
+    expect(profile.reason).toContain("outside AutoStudio");
+    expect(profile.humanReviewRecommended).toBe(true);
   });
 
   it("preserves the documented legacy chat message fallback field", () => {

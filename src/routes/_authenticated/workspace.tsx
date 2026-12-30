@@ -19,6 +19,7 @@ import { explainFailure } from "@/lib/assist.functions";
 import { detectConflicts } from "@/lib/conflicts";
 import { cn } from "@/lib/utils";
 import { setPublished } from "@/lib/gallery.functions";
+import { getActionCapabilityInventory } from "@/lib/connector-manifests";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
@@ -242,6 +243,61 @@ function ExplainFailure({ runId }: { runId: string }) {
   );
 }
 
+function CapabilityReadiness() {
+  const inventory = getActionCapabilityInventory();
+  const verified = inventory.filter((item) => item.status === "user-verification-required");
+  const gated = inventory.filter((item) => item.status === "deployment-gated");
+  const catalogOnly = inventory.filter((item) => item.status === "catalog-only");
+  const elevatedRisk = inventory.filter((item) => item.risk.level === "elevated" || item.risk.level === "blocked" || item.risk.level === "unsupported");
+  const groups = [
+    { title: "User verification required", items: verified, note: "Implementation exists, but user-controlled verification is required." },
+    { title: "Deployment gated", items: gated, note: "A reviewed action contract exists, but hosted runtime checks still gate execution." },
+    { title: "Catalogue only", items: catalogOnly, note: "Visible in the builder, but no reviewed live execution contract exists yet." },
+  ];
+  return (
+    <section className="rounded-2xl border border-border bg-surface p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-base font-semibold">Execution capability readiness</h2>
+          <p className="mt-1 max-w-3xl text-xs text-muted-foreground">A transparent view of what the runtime can substantiate. A catalogue entry or saved connection is not proof that an action is production ready.</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <span className="rounded-md border border-border px-2 py-1">{inventory.length} actions inventoried</span>
+          <span className="rounded-md border border-border px-2 py-1">{verified.length} require verification</span>
+          <span className="rounded-md border border-border px-2 py-1">{gated.length} deployment gated</span>
+          <span className="rounded-md border border-border px-2 py-1">{catalogOnly.length} catalogue only</span>
+          <span className="rounded-md border border-border px-2 py-1">{elevatedRisk.length} elevated / blocked risk</span>
+        </div>
+      </div>
+      <div className="mt-4 grid gap-3 lg:grid-cols-3">
+        {groups.map((group) => (
+          <div key={group.title} className="min-w-0 rounded-xl border border-border p-3">
+            <h3 className="text-sm font-semibold">{group.title} <span className="text-muted-foreground">({group.items.length})</span></h3>
+            <p className="mt-1 min-h-10 text-xs text-muted-foreground">{group.note}</p>
+            <ul className="mt-3 max-h-52 space-y-2 overflow-auto border-t border-border pt-3">
+              {group.items.map((item) => (
+                <li key={item.nodeId} className="text-xs">
+                  <div className="font-medium">{item.label}</div>
+                  <div className="text-muted-foreground">{item.tool} · {item.capabilityLabel}</div>
+                  {item.actionId && <div className="mono-label">{item.actionId}</div>}
+                  {item.dataExposure && <div className="text-muted-foreground">Data boundary: {item.dataExposure === "recipient-content" ? "Workflow content leaves AutoStudio for the configured recipient." : "Request data is sent to a user-selected destination."}</div>}
+                  {item.reversibility && <div className="text-muted-foreground">Reversal: {item.reversibility === "not-reversible-by-autostudio" ? "AutoStudio cannot recall or undo the external action." : "Reversal depends on the destination provider and its API."}</div>}
+                  <div className="mt-1 font-medium">{item.risk.label}</div>
+                  <div className="text-muted-foreground">{item.risk.reason}</div>
+                  {item.risk.humanReviewRecommended && <div className="mt-1 text-amber-700 dark:text-amber-300">Human review recommended before live use</div>}
+                  {item.requiredChecks.length > 0 && <div className="mt-1 text-muted-foreground">Checks: {item.requiredChecks.join(", ")}</div>}
+                </li>
+              ))}
+              {!group.items.length && <li className="text-xs text-muted-foreground">None currently recorded.</li>}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-muted-foreground">These are source-contract statuses, not live provider health checks or hosted staging acceptance. Do not enable a gated action until its own verification succeeds.</p>
+    </section>
+  );
+}
+
 function Integrations() {
   const list = useServerFn(listIntegrations);
   const verify = useServerFn(verifyIntegration);
@@ -249,11 +305,12 @@ function Integrations() {
   const q = useQuery({ queryKey: ["integrations"], queryFn: () => list() });
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading…</p>;
   const rows = q.data ?? [];
-  if (!rows.length) return <p className="text-sm text-muted-foreground">No apps connected yet. Open a flow's Accounts tab in the studio to connect the apps it needs.</p>;
   const STALE = 6 * 3600_000;
   const stale = rows.filter((i) => i.status !== "connected" || !i.lastVerifiedAt || Date.now() - new Date(i.lastVerifiedAt).getTime() > STALE);
   return (
     <div className="space-y-3">
+    <CapabilityReadiness />
+    {!rows.length && <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">No apps connected yet. Connect an app from the studio Accounts tab.</p>}
     {stale.length > 0 && (
       <div className="rounded-xl border border-destructive/50 bg-destructive/10 p-3 text-sm">
         {stale.length} connection{stale.length === 1 ? "" : "s"} haven't been checked in 6+ hours ({stale.map((i) => i.provider).join(", ")}). Check them now so scheduled flows don't fail silently.
