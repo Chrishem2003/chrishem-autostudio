@@ -12,6 +12,7 @@ import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
 import type { Workflow } from "@/lib/workflow";
+import { matchesWorkflowFingerprint } from "@/lib/workflow-fingerprint";
 
 const MAX_JOB_RUNTIME_MS = 4 * 60 * 1000;
 
@@ -64,6 +65,17 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           }
           const workflow = prepared.workflow as unknown as Workflow;
           const plan = prepared.plan;
+
+          // A queued request is bound to the exact workflow version that passed
+          // producer-side validation. Never silently execute a later edited flow.
+          if (!matchesWorkflowFingerprint(job.payload, prepared.workflow)) {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: "The saved workflow changed after this job was queued. No steps were executed; review and enqueue the updated version.",
+              retryable: false,
+            };
+          }
 
           // Re-run live capability checks in the worker. The workflow or its
           // credentials may have changed after enqueue, so producer-side preflight
