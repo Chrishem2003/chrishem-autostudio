@@ -248,6 +248,7 @@ function CapabilityReadiness() {
   const verified = inventory.filter((item) => item.status === "user-verification-required");
   const gated = inventory.filter((item) => item.status === "deployment-gated");
   const catalogOnly = inventory.filter((item) => item.status === "catalog-only");
+  const elevatedRisk = inventory.filter((item) => item.risk.level === "elevated" || item.risk.level === "blocked" || item.risk.level === "unsupported");
   const groups = [
     { title: "User verification required", items: verified, note: "Implementation exists, but user-controlled verification is required." },
     { title: "Deployment gated", items: gated, note: "A reviewed action contract exists, but hosted runtime checks still gate execution." },
@@ -265,6 +266,7 @@ function CapabilityReadiness() {
           <span className="rounded-md border border-border px-2 py-1">{verified.length} require verification</span>
           <span className="rounded-md border border-border px-2 py-1">{gated.length} deployment gated</span>
           <span className="rounded-md border border-border px-2 py-1">{catalogOnly.length} catalogue only</span>
+          <span className="rounded-md border border-border px-2 py-1">{elevatedRisk.length} elevated / blocked risk</span>
         </div>
       </div>
       <div className="mt-4 grid gap-3 lg:grid-cols-3">
@@ -278,6 +280,9 @@ function CapabilityReadiness() {
                   <div className="font-medium">{item.label}</div>
                   <div className="text-muted-foreground">{item.tool} · {item.capabilityLabel}</div>
                   {item.actionId && <div className="mono-label">{item.actionId}</div>}
+                  <div className="mt-1 font-medium">{item.risk.label}</div>
+                  <div className="text-muted-foreground">{item.risk.reason}</div>
+                  {item.risk.humanReviewRecommended && <div className="mt-1 text-amber-700 dark:text-amber-300">Human review recommended before live use</div>}
                   {item.requiredChecks.length > 0 && <div className="mt-1 text-muted-foreground">Checks: {item.requiredChecks.join(", ")}</div>}
                 </li>
               ))}
