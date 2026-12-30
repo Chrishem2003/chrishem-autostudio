@@ -19,12 +19,11 @@ export const startGmailConnect = createServerFn({ method: "POST" })
     if (!clientKey) throw new Error("Gmail isn't set up for this app yet.");
     const { authorizeAppUserOAuth } = await import("@/integrations/lovable/appUserConnector");
     const { getConnectionForUser } = await import("./app-user-connections.server");
-    const request = getRequest();
-    const url = new URL(request.url);
-    if (url.protocol !== "https:" && url.hostname !== "localhost") {
-      throw new Error("Gmail authorization requires a secure application origin.");
-    }
-    const returnUrl = new URL("/oauth/gmail/return", url.origin).toString();
+    const { getTrustedAppOrigin } = await import("./trusted-app-origin");
+    const returnUrl = new URL(
+      "/oauth/gmail/return",
+      getTrustedAppOrigin(process.env["APP_BASE_URL"]),
+    ).toString();
     const existing = await getConnectionForUser(context.userId, CONNECTOR);
     const { authorizationUrl } = await authorizeAppUserOAuth({
       gatewayBaseUrl: GATEWAY,
