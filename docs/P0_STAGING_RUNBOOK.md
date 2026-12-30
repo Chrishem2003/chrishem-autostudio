@@ -4,10 +4,14 @@ This runbook is for a **dedicated non-production Supabase project and applicatio
 
 ## Safety preflight
 
-1. Obtain an approved staging Supabase project reference and a separate staging application URL.
-2. Confirm the project reference in the Supabase dashboard matches the intended non-production project. If the target is ambiguous, stop.
-3. Ensure staging backups/restore strategy and an authorized reviewer are in place.
-4. Keep `AUTOSTUDIO_DURABLE_QUEUE_ENABLED=false`, `AUTOSTUDIO_DURABLE_QUEUE_WORKER_ENABLED=false`, and `AUTOSTUDIO_OUTBOUND_TRANSPORT_READY=false` in the staging secret manager for baseline checks. Do not paste secret values into chat, issues, logs, or this repository.
+1. Configure `APP_BASE_URL` in the staging application's deployment environment to the exact canonical HTTPS origin of that staging application (origin only: no path, query, fragment, username, or password). Do not derive it from request headers. Gmail OAuth start now fails closed if this value is missing or invalid. For local development only, `http://localhost` and `http://127.0.0.1` origins are permitted.
+2. Verify the configured origin matches the staging hostname and that the OAuth provider's registered callback is exactly `<APP_BASE_URL>/oauth/gmail/return`. Do not use the production callback for staging.
+3. Confirm the staging deployment has no production OAuth client credentials or production provider accounts.
+
+4. Obtain an approved staging Supabase project reference and a separate staging application URL.
+5. Confirm the project reference in the Supabase dashboard matches the intended non-production project. If the target is ambiguous, stop.
+6. Ensure staging backups/restore strategy and an authorized reviewer are in place.
+7. Keep `AUTOSTUDIO_DURABLE_QUEUE_ENABLED=false`, `AUTOSTUDIO_DURABLE_QUEUE_WORKER_ENABLED=false`, and `AUTOSTUDIO_OUTBOUND_TRANSPORT_READY=false` in the staging secret manager for baseline checks. Do not paste secret values into chat, issues, logs, or this repository.
 5. Run commands from the repository root with the Supabase CLI installed and authenticated through the approved operator workflow.
 
 ## Migration dry run and apply
