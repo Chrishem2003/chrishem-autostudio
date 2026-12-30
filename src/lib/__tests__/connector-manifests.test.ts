@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, it } from "bun:test";
-import { CONNECTOR_MANIFESTS, getConnectorActionForNode, getConnectorCapabilityLabel, getConnectorManifestForNode, validateConnectorActionConfig } from "../connector-manifests";
+import { CONNECTOR_MANIFESTS, getConnectorActionForNode, getConnectorCapabilityLabel, getConnectorManifestForNode, getActionExecutionRisk, validateConnectorActionConfig } from "../connector-manifests";
 
 describe("connector manifests", () => {
   it("limits the registry to implemented execution paths", () => {
@@ -76,6 +76,19 @@ describe("connector manifests", () => {
     expect(validateConnectorActionConfig("action.http", { url: "https://example.com", method: "DELETE", timeout: "30" })).toBeNull();
     expect(validateConnectorActionConfig("action.http", { url: "https://example.com", timeout: "1.5" })).toBeNull();
     expect(validateConnectorActionConfig("action.http", { url: "https://example.com", timeout: "1e1" })).toContain("timeout");
+  });
+
+  it("classifies unknown, deployment-gated and external-message actions conservatively", () => {
+    expect(getActionExecutionRisk("action.crm", "HubSpot").level).toBe("unsupported");
+    expect(getActionExecutionRisk("action.http", "HTTP").level).toBe("blocked");
+    expect(getActionExecutionRisk("app.slack.create.message", "Slack").humanReviewRecommended).toBe(true);
+    expect(getActionExecutionRisk("action.gmail", "Gmail").level).toBe("controlled");
+  });
+
+  it("never describes an external message as side-effect free", () => {
+    const profile = getActionExecutionRisk("action.gmail", "Gmail");
+    expect(profile.reason).toContain("outside AutoStudio");
+    expect(profile.humanReviewRecommended).toBe(true);
   });
 
   it("preserves the documented legacy chat message fallback field", () => {
