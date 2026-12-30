@@ -35,6 +35,7 @@ These are product goals, not claims that every capability is implemented today. 
 - P0 hosted staging acceptance record: [docs/P0_STAGING_ACCEPTANCE_RECORD.md](docs/P0_STAGING_ACCEPTANCE_RECORD.md).
 - Product strategy: [docs/COMPANY_PRODUCT_STRATEGY.md](docs/COMPANY_PRODUCT_STRATEGY.md).
 - Competitive intelligence: [docs/COMPETITIVE_INTELLIGENCE.md](docs/COMPETITIVE_INTELLIGENCE.md).
+- Engineering gap register: [docs/ENGINEERING_GAP_REGISTER.md](docs/ENGINEERING_GAP_REGISTER.md).
 
 Development principles:
 
