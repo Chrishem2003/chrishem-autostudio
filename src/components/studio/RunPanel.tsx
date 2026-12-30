@@ -11,7 +11,6 @@ interface Props {
 }
 
 export function RunPanel({ issues, steps, running, onRun, onExport, onSelectNode }: Props) {
-  const total = steps.reduce((sum, s) => sum + s.ms, 0);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-border p-3">
