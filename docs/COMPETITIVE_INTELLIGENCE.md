@@ -102,3 +102,23 @@ For each: show the real connected systems, a safe demo, failure handling, measur
 ## Research limitations
 
 This is a fast public-facing competitive scan of product pages and documentation. It is not a full reverse engineering of private source code, production internals, pricing contracts, or customer deployments. Before adopting any third-party code, SDK, connector, or workflow pattern, inspect its license, security posture, version compatibility, and total operating cost.
+
+
+## Additional primary-source verification — 30 December 2026
+
+The following official product documentation was checked after the initial scan. It reinforces that approvals, audit trails, and durable execution are established competitor capabilities, not differentiators by themselves:
+
+- **Activepieces Flow Approvals** documents a publish-time approval gate for sensitive projects, including request, approve, reject, withdrawal, and audit lifecycle: https://www.activepieces.com/docs/flows/flow-approvals
+- **Activepieces Audit Logs** documents actor/action/time/project audit events, retention controls, and event streaming: https://www.activepieces.com/docs/admin-guide/security/audit-logs/overview
+- **Activepieces AI Governance** describes scoped tool access, approval gates for write actions, execution tracing, spend governance, alerts, RBAC and data residency: https://www.activepieces.com/ai-governance
+- **Temporal Event History** explains durable event history and replay to recover workflow state after worker failures: https://docs.temporal.io/encyclopedia/event-history
+- **Activepieces queue documentation** covers queued/running states, cancellation of queued/paused work, concurrency limits, workers and Redis-backed queue behavior: https://www.activepieces.com/docs/flows/managing-queues
+
+### Competitive implications
+
+1. Approval UX, audit logs, AI governance, spend visibility and durable recovery already exist in the market. AutoStudio must implement these deeply and reliably rather than market them as unprecedented.
+2. A more defensible product hypothesis is a unified evidence chain that binds a customer-defined business outcome to the exact workflow version, action payload, destination, policy decision, approval, provider result, and measured economics. This must be implemented end to end before it is claimed.
+3. The current AutoStudio work only establishes immutable queued workflow identity and advisory connector data-boundary/reversal disclosures. It does not yet implement persistent exact-payload approval escrow, a tamper-evident policy ledger, or a verified value ledger.
+4. The next major engineering step after isolated staging is to implement the policy/approval persistence and worker enforcement path, followed by economic reservation/settlement and outcome evidence. Avoid a UI-only approval mock.
+
+This remains a fast public documentation review, not private-source reverse engineering or a complete vendor feature audit. Recheck plan availability and current product behavior before making public competitive claims.
