@@ -76,3 +76,65 @@ describe("buildAppUserGatewayUrl", () => {
     }
   });
 });
+
+describe("credential-bearing App User gateway requests", () => {
+  test("never follows redirects for OAuth, connector, disconnect, or code-exchange requests", async () => {
+    const {
+      authorizeAppUserOAuth,
+      callAsAppUser,
+      disconnectAppUser,
+      exchangeAppUserOAuthCode,
+    } = await import("../../integrations/lovable/appUserConnector");
+    const previousKey = process.env["LOVABLE_API_KEY"];
+    const previousFetch = globalThis.fetch;
+    process.env["LOVABLE_API_KEY"] = "test-only-workspace-key";
+
+    const requests = [
+      ["OAuth authorize", () => authorizeAppUserOAuth({
+        gatewayBaseUrl: "https://connector-gateway.lovable.dev",
+        connectorId: "google_mail",
+        appUserId: "test-user",
+        clientAPIKey: "test-client-key",
+        returnUrl: "https://autostudio.example.test/oauth/gmail/return",
+      })],
+      ["connector call", () => callAsAppUser({
+        gatewayBaseUrl: "https://connector-gateway.lovable.dev",
+        connectionAPIKey: "test-connection-key",
+        connectorId: "google_mail",
+        path: "/gmail/v1/users/me/profile",
+      })],
+      ["disconnect", () => disconnectAppUser({
+        gatewayBaseUrl: "https://connector-gateway.lovable.dev",
+        connectionAPIKey: "test-connection-key",
+        connectorId: "google_mail",
+      })],
+      ["OAuth code exchange", () => exchangeAppUserOAuthCode(
+        "https://connector-gateway.lovable.dev",
+        "test-authorization-code",
+      )],
+    ] as const;
+
+    try {
+      for (const [label, request] of requests) {
+        let calls = 0;
+        let observedInit: RequestInit | undefined;
+        globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+          calls += 1;
+          observedInit = init;
+          return new Response(null, {
+            status: 302,
+            headers: { location: "https://attacker.example.test/collect" },
+          });
+        }) as typeof fetch;
+
+        await expect(request()).rejects.toThrow("unexpected redirect");
+        expect(calls, label).toBe(1);
+        expect(observedInit?.redirect, label).toBe("manual");
+      }
+    } finally {
+      globalThis.fetch = previousFetch;
+      if (previousKey === undefined) delete process.env["LOVABLE_API_KEY"];
+      else process.env["LOVABLE_API_KEY"] = previousKey;
+    }
+  });
+});
