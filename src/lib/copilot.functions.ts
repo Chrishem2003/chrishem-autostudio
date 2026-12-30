@@ -27,22 +27,39 @@ export const composeFlow = createServerFn({ method: "POST" })
     if (!input || typeof input.intent !== "string" || input.intent.trim().length < 3) {
       throw new Error("Describe the outcome in a sentence.");
     }
+    const candidates = (Array.isArray(input.candidates) ? input.candidates : [])
+      .filter((candidate) => candidate && typeof candidate.id === "string" && Object.hasOwn(NODES, candidate.id))
+      .slice(0, 80)
+      .map(({ id }) => {
+        const definition = NODES[id]!;
+        return {
+          id: definition.id,
+          label: definition.label,
+          kind: definition.kind,
+          tool: definition.tool,
+          summary: definition.summary,
+        };
+      });
+
+    // The client-side relevance shortlist can omit a trigger. Always give the
+    // planner one safe, catalog-backed manual entry point as a fallback.
+    if (!candidates.some((candidate) => candidate.kind === "trigger")) {
+      const trigger = NODES["trigger.manual"];
+      if (trigger) {
+        candidates.unshift({
+          id: trigger.id,
+          label: trigger.label,
+          kind: trigger.kind,
+          tool: trigger.tool,
+          summary: trigger.summary,
+        });
+      }
+    }
+
     return {
       intent: input.intent.slice(0, 2000),
       vertical: String(input.vertical ?? "general"),
-      candidates: (Array.isArray(input.candidates) ? input.candidates : [])
-        .filter((candidate) => candidate && typeof candidate.id === "string" && Object.hasOwn(NODES, candidate.id))
-        .slice(0, 80)
-        .map(({ id }) => {
-          const definition = NODES[id]!;
-          return {
-            id: definition.id,
-            label: definition.label,
-            kind: definition.kind,
-            tool: definition.tool,
-            summary: definition.summary,
-          };
-        }),
+      candidates: candidates.slice(0, 80),
     };
   })
   .handler(async ({ data }): Promise<ComposeResult> => {
