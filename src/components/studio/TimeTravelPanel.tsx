@@ -8,7 +8,7 @@ interface Props {
   onSelectNode: (id: string) => void;
 }
 
-/** Execution scrubber: caches every variable state so runs can be rewound and replayed. */
+/** Structural preview trace. This panel never presents synthetic runtime data. */
 export function TimeTravelPanel({ workflow, onSelectNode }: Props) {
   const [trace, setTrace] = useState<Trace | null>(null);
   const [cursor, setCursor] = useState(0);
@@ -64,17 +64,12 @@ export function TimeTravelPanel({ workflow, onSelectNode }: Props) {
                   <span
                     className={cn(
                       "rounded-full px-1.5 py-0.5 text-[10px] font-semibold",
-                      frame.status === "ok"
-                        ? "bg-action/15 text-action"
-                        : frame.status === "failed"
-                          ? "bg-destructive/15 text-destructive"
-                          : "bg-muted text-muted-foreground",
+                      frame.status === "failed"
+                        ? "bg-destructive/15 text-destructive"
+                        : "bg-muted text-muted-foreground",
                     )}
                   >
                     {frame.status === "preview" ? "PREVIEW" : frame.status}
-                  </span>
-                  <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                    +{frame.added.length} new · {frame.changed.length} changed
                   </span>
                 </div>
               </div>
