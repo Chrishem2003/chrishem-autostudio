@@ -29,7 +29,7 @@ export function RunPanel({ issues, steps, running, onRun, onExport, onSelectNode
           Export for n8n
         </button>
         {steps.length > 0 && !running ? (
-          <span className="ml-auto font-mono text-xs text-muted-foreground">{total} ms</span>
+          <span className="ml-auto font-mono text-xs text-muted-foreground">{steps.length} steps assessed</span>
         ) : null}
       </div>
 
@@ -61,7 +61,7 @@ export function RunPanel({ issues, steps, running, onRun, onExport, onSelectNode
         <p className="mb-3 rounded-md border border-border bg-card/60 px-2.5 py-2 text-xs text-muted-foreground">Preview only. No provider, AI model, customer endpoint, webhook, or external write is called.</p>
         <p className="mono-label mb-2">Preview report</p>
         {steps.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No runs yet. Hit “Test run” to walk the flow step by step.</p>
+          <p className="text-xs text-muted-foreground">No preview yet. Select “Preview workflow” to inspect the saved graph and connector readiness.</p>
         ) : (
           <ol className="space-y-1.5">
             {steps.map((s, i) => (
