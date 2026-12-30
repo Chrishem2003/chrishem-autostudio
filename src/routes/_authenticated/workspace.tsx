@@ -280,6 +280,8 @@ function CapabilityReadiness() {
                   <div className="font-medium">{item.label}</div>
                   <div className="text-muted-foreground">{item.tool} · {item.capabilityLabel}</div>
                   {item.actionId && <div className="mono-label">{item.actionId}</div>}
+                  {item.dataExposure && <div className="text-muted-foreground">Data boundary: {item.dataExposure === "recipient-content" ? "Workflow content leaves AutoStudio for the configured recipient." : "Request data is sent to a user-selected destination."}</div>}
+                  {item.reversibility && <div className="text-muted-foreground">Reversal: {item.reversibility === "not-reversible-by-autostudio" ? "AutoStudio cannot recall or undo the external action." : "Reversal depends on the destination provider and its API."}</div>}
                   <div className="mt-1 font-medium">{item.risk.label}</div>
                   <div className="text-muted-foreground">{item.risk.reason}</div>
                   {item.risk.humanReviewRecommended && <div className="mt-1 text-amber-700 dark:text-amber-300">Human review recommended before live use</div>}
