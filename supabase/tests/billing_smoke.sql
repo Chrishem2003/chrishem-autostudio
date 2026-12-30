@@ -1,68 +1,86 @@
 \set ON_ERROR_STOP 1
 insert into auth.users (id) values ('00000000-0000-0000-0000-000000000001'), ('00000000-0000-0000-0000-000000000002');
+update public.billing_plans set paddle_price_id = 'pri_' || plan where purchasable;
+update public.credit_packs set paddle_price_id = 'pri_boost';
 
 do $$
 declare
   u uuid := '00000000-0000-0000-0000-000000000001';
   o uuid := '00000000-0000-0000-0000-000000000002';
-  a uuid; b uuid; c uuid; first_end timestamptz; i int; blocked boolean;
+  a uuid; c uuid; r uuid; i int; blocked boolean;
+  end1 timestamptz := now() + interval '1 month';
+  bal public.ai_wallets;
 begin
-  assert (public.effective_plan(u)).plan = 'free', 'new user is free';
-
-  -- live automation limit (free = 2)
+  -- live automation and run limits (free = 2 and 100)
   insert into public.automations (user_id, status) values (u, 'live') returning id into a;
-  insert into public.automations (user_id, status) values (u, 'live') returning id into b;
+  insert into public.automations (user_id, status) values (u, 'live');
   insert into public.automations (user_id) values (u) returning id into c;
   begin update public.automations set status='live' where id=c; blocked := false;
   exception when others then blocked := sqlerrm like 'PLAN_LIMIT%'; end;
   assert blocked, 'third live automation is refused';
-  update public.automations set status='live' where id=a; -- already live: allowed
-
-  -- run limit (free = 100); previews are not counted
   for i in 1..100 loop insert into public.run_logs (automation_id) values (a); end loop;
   begin insert into public.run_logs (automation_id) values (a); blocked := false;
   exception when others then blocked := sqlerrm like 'PLAN_LIMIT%'; end;
   assert blocked, '101st live run is refused';
-  insert into public.run_logs (automation_id, is_dry_run) values (a, true);
 
-  -- payments are idempotent and stack
-  assert public.apply_billing_payment('t1', u, 'r1', 'starter', 35000, 'UGX', false), 'first apply';
-  select current_period_end into first_end from public.subscriptions where user_id=u and plan='starter';
-  assert not public.apply_billing_payment('t1', u, 'r1', 'starter', 35000, 'UGX', false), 'replay ignored';
-  assert (select current_period_end from public.subscriptions where user_id=u and plan='starter') = first_end, 'replay adds no time';
-  assert public.apply_billing_payment('t2', u, 'r2', 'starter', 35000, 'UGX', false), 'second month';
-  assert (select current_period_end from public.subscriptions where user_id=u and plan='starter') = first_end + interval '1 month', 'months stack';
+  -- free credits: 50 a month, reserve then settle
+  assert public.reserve_ai_credits(u, 51, null, null) is null, 'cannot reserve more than you have';
+  r := public.reserve_ai_credits(u, 40, null, null);
+  assert r is not null;
+  assert public.reserve_ai_credits(u, 20, null, null) is null, 'reservations are held';
+  perform public.settle_ai_credits(r, 5);
+  perform public.settle_ai_credits(r, 0); -- second settle does nothing
+  select * into bal from public.ai_wallets where user_id=u;
+  assert bal.plan_credits = 45, 'unused credits returned once, got ' || bal.plan_credits;
+  assert public.reserve_ai_credits(u, 30, null, 20) is null, 'free daily cap';
+  assert public.reserve_ai_credits(u, 30, 20, null) is null, 'platform daily cap';
+
+  -- payments: idempotent, credits only from money
+  assert public.apply_paddle_payment('t0', u, 'pri_nope', 12, 'USD', end1, 'sub_1', 'ctm_1') = 'unknown_price';
+  assert public.apply_paddle_payment('t1', u, 'pri_starter', 12, 'USD', end1, 'sub_1', 'ctm_1') = 'applied';
+  assert public.apply_paddle_payment('t1', u, 'pri_starter', 12, 'USD', end1, 'sub_1', 'ctm_1') = 'duplicate';
   assert (public.effective_plan(u)).plan = 'starter';
-  insert into public.run_logs (automation_id) values (a); -- upgraded limit applies at once
+  select * into bal from public.ai_wallets where user_id=u;
+  assert bal.plan_credits = 3000, 'allowance granted, free leftovers dropped';
+  r := public.reserve_ai_credits(u, 1000, null, null);
+  perform public.settle_ai_credits(r, 1000);
+  -- renewal (user id found through the subscription) resets rather than stacks
+  assert public.apply_paddle_payment('t2', null, 'pri_starter', 12, 'USD', end1 + interval '1 month', 'sub_1', 'ctm_1') = 'applied';
+  assert (select plan_credits from public.ai_wallets where user_id=u) = 3000, 'renewal resets';
+  -- upgrade keeps paid leftovers
+  assert public.apply_paddle_payment('t3', u, 'pri_pro', 39, 'USD', end1, 'sub_2', 'ctm_1') = 'applied';
+  assert (select plan_credits from public.ai_wallets where user_id=u) = 15000, 'upgrade adds';
+  -- top-up and refunds
+  assert public.apply_paddle_payment('t4', u, 'pri_boost', 10, 'USD', null, null, 'ctm_1') = 'applied';
+  assert (select topup_credits from public.ai_wallets where user_id=u) = 5000;
+  r := public.reserve_ai_credits(u, 16000, null, null); -- spans plan and top-up
+  perform public.settle_ai_credits(r, 14000);
+  select * into bal from public.ai_wallets where user_id=u;
+  assert bal.plan_credits = 1000 and bal.topup_credits = 5000, 'refund goes back where it came from';
+  perform public.apply_paddle_refund('t4');
+  perform public.apply_paddle_refund('t4');
+  assert (select topup_credits from public.ai_wallets where user_id=u) = 0;
+  perform public.apply_paddle_refund('t3');
+  assert (public.effective_plan(u)).plan = 'starter', 'refunded plan removed';
+  assert (select plan_credits from public.ai_wallets where user_id=u) = 0;
 
-  -- expiry drops back to free
-  update public.subscriptions set current_period_end = now() - interval '1 day' where user_id=u;
-  assert (public.effective_plan(u)).plan = 'free', 'expired is free';
-  update public.subscriptions set auto_renew = true where user_id=u;
-  assert (public.effective_plan(u)).plan = 'starter', 'auto-renew grace';
-
-  -- AI allowance (free = 20 steps)
-  delete from public.subscriptions where user_id=u;
-  for i in 1..20 loop assert public.consume_ai_step_quota(u) is not null; end loop;
-  assert public.consume_ai_step_quota(u) is null, '21st AI step refused';
-
-  -- owner is unlimited
+  -- owner: no personal limit, platform cap still applies
   insert into public.subscriptions (user_id, plan, current_period_end) values (o, 'owner', 'infinity');
-  for i in 1..70 loop assert public.consume_ai_step_quota(o) is not null, 'owner has no cap'; end loop;
+  assert public.reserve_ai_credits(o, 100000, null, null) is not null;
 end $$;
 
--- users cannot grant themselves anything
 set role authenticated;
 set test.uid = '00000000-0000-0000-0000-000000000001';
 do $$
 declare denied int := 0;
 begin
   begin insert into public.subscriptions (user_id, plan, current_period_end) values (auth.uid(), 'owner', 'infinity'); exception when insufficient_privilege then denied := denied + 1; end;
-  begin update public.billing_plans set monthly_runs = null; exception when insufficient_privilege then denied := denied + 1; end;
-  begin perform public.apply_billing_payment('x', auth.uid(), 'x', 'pro', 1, 'UGX', false); exception when insufficient_privilege then denied := denied + 1; end;
-  begin perform public.consume_usage(auth.uid(), 'live_run', null, null); exception when insufficient_privilege then denied := denied + 1; end;
-  begin insert into public.billing_payments values ('y', auth.uid(), 'y', 'pro', 1, 'UGX', now()); exception when insufficient_privilege then denied := denied + 1; end;
-  assert denied = 5, 'all five self-grants are denied, got ' || denied;
+  begin update public.ai_wallets set topup_credits = 999999; exception when insufficient_privilege then denied := denied + 1; end;
+  begin update public.billing_plans set ai_credits = 999999; exception when insufficient_privilege then denied := denied + 1; end;
+  begin perform public.apply_paddle_payment('x', auth.uid(), 'pri_pro', 1, 'USD', null, null, null); exception when insufficient_privilege then denied := denied + 1; end;
+  begin perform public.settle_ai_credits(gen_random_uuid(), 0); exception when insufficient_privilege then denied := denied + 1; end;
+  begin perform public.reserve_ai_credits(auth.uid(), 1, null, null); exception when insufficient_privilege then denied := denied + 1; end;
+  assert denied = 6, 'all self-grants are denied, got ' || denied;
 end $$;
 reset role;
 select 'billing smoke passed' as result;

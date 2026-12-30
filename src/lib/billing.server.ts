@@ -1,57 +1,50 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
-import { decidePayment, type Checkout, type VerifiedTransaction } from "@/lib/billing-policy";
-import { verifyTransaction } from "@/lib/flutterwave.server";
+import type { PaddleAction } from "@/lib/paddle-event";
+import { cancelSubscriptionNow } from "@/lib/paddle.server";
 
 /** Billing tables are not in the generated Database type. */
 export const billingDb = () => supabaseAdmin as unknown as SupabaseClient;
 
-type CheckoutRow = {
-  tx_ref: string; user_id: string; plan: string; amount: number | string;
-  currency: string; auto_renew: boolean; paid_at: string | null;
-};
-const toCheckout = (row: CheckoutRow): Checkout => ({
-  txRef: row.tx_ref, userId: row.user_id, plan: row.plan, amount: Number(row.amount),
-  currency: row.currency, autoRenew: row.auto_renew, paid: Boolean(row.paid_at),
-});
-
-async function findCheckouts(tx: VerifiedTransaction) {
-  const columns = "tx_ref, user_id, plan, amount, currency, auto_renew, paid_at";
-  const byRef = await billingDb().from("billing_checkouts").select(columns).eq("tx_ref", tx.txRef).maybeSingle();
-  if (byRef.error) throw new Error("Could not look up the checkout.");
-  if (byRef.data) return { byRef: toCheckout(byRef.data as CheckoutRow), byEmail: null };
-
-  // Renewal charges made by Flutterwave carry their own reference.
-  const byEmail = await billingDb().from("billing_checkouts").select(columns)
-    .eq("email", tx.email.toLowerCase()).eq("currency", tx.currency).eq("amount", tx.amount)
-    .eq("auto_renew", true).not("paid_at", "is", null)
-    .order("paid_at", { ascending: false }).limit(1).maybeSingle();
-  if (byEmail.error) throw new Error("Could not look up the subscription.");
-  return { byRef: null, byEmail: byEmail.data ? toCheckout(byEmail.data as CheckoutRow) : null };
+/** After an upgrade, stop the lower subscription so the card is not charged twice. */
+async function cancelLowerPlans(subscriptionId: string) {
+  const db = billingDb();
+  const [{ data: plans }, mine] = await Promise.all([
+    db.from("billing_plans").select("plan, rank"),
+    db.from("subscriptions").select("user_id, plan").eq("paddle_subscription_id", subscriptionId).maybeSingle(),
+  ]);
+  if (mine.error) throw new Error("Could not check other subscriptions.");
+  if (!mine.data) return;
+  const rank = (plan: string) => (plans ?? []).find((p) => p.plan === plan)?.rank ?? 0;
+  const others = await db.from("subscriptions").select("plan, paddle_subscription_id")
+    .eq("user_id", mine.data.user_id).eq("auto_renew", true).neq("plan", mine.data.plan);
+  if (others.error) throw new Error("Could not check other subscriptions.");
+  for (const other of others.data ?? []) {
+    if (!other.paddle_subscription_id || rank(other.plan) > rank(mine.data.plan)) continue;
+    await cancelSubscriptionNow(other.paddle_subscription_id);
+    await db.from("subscriptions").update({ auto_renew: false, current_period_end: new Date().toISOString() })
+      .eq("user_id", mine.data.user_id).eq("plan", other.plan);
+  }
 }
 
-/** Verifies with Flutterwave, then records the payment once. Safe to call repeatedly. */
-export async function fulfilTransaction(transactionId: string) {
-  const tx = await verifyTransaction(transactionId);
-  const { byRef, byEmail } = await findCheckouts(tx);
-  const decision = decidePayment(tx, byRef, byEmail);
-  if (!decision.apply) return { paid: false as const, reason: decision.reason };
-
-  const { error } = await billingDb().rpc("apply_billing_payment", {
-    _transaction_id: tx.id, _user_id: decision.userId, _tx_ref: decision.txRef, _plan: decision.plan,
-    _amount: tx.amount, _currency: tx.currency, _auto_renew: decision.autoRenew,
-  });
-  if (error) throw new Error("Payment verified but could not be recorded. It will be retried.");
-  return { paid: true as const, userId: decision.userId, plan: decision.plan };
-}
-
-export async function stopAutoRenew(email: string) {
-  const { data, error } = await billingDb().from("billing_checkouts")
-    .select("user_id").eq("email", email.toLowerCase()).eq("auto_renew", true);
-  if (error) throw new Error("Could not look up the subscription.");
-  const users = [...new Set((data ?? []).map((row) => row.user_id as string))];
-  if (!users.length) return;
-  const off = await billingDb().from("subscriptions").update({ auto_renew: false }).in("user_id", users);
-  const stale = await billingDb().from("billing_checkouts").update({ auto_renew: false }).eq("email", email.toLowerCase());
-  if (off.error || stale.error) throw new Error("Could not stop auto-renew.");
+/** Applies a signature-checked event. Every branch is safe to repeat. */
+export async function applyPaddleAction(action: PaddleAction) {
+  if (action.type === "payment") {
+    const { data, error } = await billingDb().rpc("apply_paddle_payment", {
+      _transaction_id: action.transactionId, _user_id: action.userId, _price_id: action.priceId,
+      _amount: action.amount, _currency: action.currency, _period_end: action.periodEnd,
+      _subscription_id: action.subscriptionId, _customer_id: action.customerId,
+    });
+    if (error) throw new Error("Payment could not be recorded.");
+    // Money received but not matched: fail so Paddle retries and it shows in their dashboard.
+    if (data !== "applied" && data !== "duplicate") throw new Error(`Unmatched payment (${data}).`);
+    if (action.subscriptionId) await cancelLowerPlans(action.subscriptionId);
+  } else if (action.type === "cancelled") {
+    const { error } = await billingDb().from("subscriptions").update({ auto_renew: false })
+      .eq("paddle_subscription_id", action.subscriptionId);
+    if (error) throw new Error("Could not record the cancellation.");
+  } else if (action.type === "refund") {
+    const { error } = await billingDb().rpc("apply_paddle_refund", { _transaction_id: action.transactionId });
+    if (error) throw new Error("Could not record the refund.");
+  }
 }

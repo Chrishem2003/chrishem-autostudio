@@ -23,7 +23,7 @@ import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as OauthGmailReturnRouteImport } from './routes/oauth/gmail/return'
-import { Route as ApiPublicBillingFlutterwaveRouteImport } from './routes/api/public/billing/flutterwave'
+import { Route as ApiPublicBillingPaddleRouteImport } from './routes/api/public/billing/paddle'
 import { Route as ApiPublicCronRunExecutionJobRouteImport } from './routes/api/public/cron/run-execution-job'
 import { Route as ApiPublicCronRunScheduledRouteImport } from './routes/api/public/cron/run-scheduled'
 
@@ -96,12 +96,11 @@ const OauthGmailReturnRoute = OauthGmailReturnRouteImport.update({
   path: '/oauth/gmail/return',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ApiPublicBillingFlutterwaveRoute =
-  ApiPublicBillingFlutterwaveRouteImport.update({
-    id: '/api/public/billing/flutterwave',
-    path: '/api/public/billing/flutterwave',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const ApiPublicBillingPaddleRoute = ApiPublicBillingPaddleRouteImport.update({
+  id: '/api/public/billing/paddle',
+  path: '/api/public/billing/paddle',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCronRunExecutionJobRoute =
   ApiPublicCronRunExecutionJobRouteImport.update({
     id: '/api/public/cron/run-execution-job',
@@ -129,7 +128,7 @@ export interface FileRoutesByFullPath {
   '/billing': typeof AuthenticatedBillingRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
-  '/api/public/billing/flutterwave': typeof ApiPublicBillingFlutterwaveRoute
+  '/api/public/billing/paddle': typeof ApiPublicBillingPaddleRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
 }
@@ -147,7 +146,7 @@ export interface FileRoutesByTo {
   '/billing': typeof AuthenticatedBillingRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
-  '/api/public/billing/flutterwave': typeof ApiPublicBillingFlutterwaveRoute
+  '/api/public/billing/paddle': typeof ApiPublicBillingPaddleRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
 }
@@ -167,7 +166,7 @@ export interface FileRoutesById {
   '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
-  '/api/public/billing/flutterwave': typeof ApiPublicBillingFlutterwaveRoute
+  '/api/public/billing/paddle': typeof ApiPublicBillingPaddleRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
 }
@@ -187,7 +186,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/workspace'
     | '/oauth/gmail/return'
-    | '/api/public/billing/flutterwave'
+    | '/api/public/billing/paddle'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
   fileRoutesByTo: FileRoutesByTo
@@ -205,7 +204,7 @@ export interface FileRouteTypes {
     | '/billing'
     | '/workspace'
     | '/oauth/gmail/return'
-    | '/api/public/billing/flutterwave'
+    | '/api/public/billing/paddle'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
   id:
@@ -224,7 +223,7 @@ export interface FileRouteTypes {
     | '/_authenticated/billing'
     | '/_authenticated/workspace'
     | '/oauth/gmail/return'
-    | '/api/public/billing/flutterwave'
+    | '/api/public/billing/paddle'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
   fileRoutesById: FileRoutesById
@@ -242,7 +241,7 @@ export interface RootRouteChildren {
   SdkRoute: typeof SdkRoute
   TermsRoute: typeof TermsRoute
   OauthGmailReturnRoute: typeof OauthGmailReturnRoute
-  ApiPublicBillingFlutterwaveRoute: typeof ApiPublicBillingFlutterwaveRoute
+  ApiPublicBillingPaddleRoute: typeof ApiPublicBillingPaddleRoute
   ApiPublicCronRunExecutionJobRoute: typeof ApiPublicCronRunExecutionJobRoute
   ApiPublicCronRunScheduledRoute: typeof ApiPublicCronRunScheduledRoute
 }
@@ -347,11 +346,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof OauthGmailReturnRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/billing/flutterwave': {
-      id: '/api/public/billing/flutterwave'
-      path: '/api/public/billing/flutterwave'
-      fullPath: '/api/public/billing/flutterwave'
-      preLoaderRoute: typeof ApiPublicBillingFlutterwaveRouteImport
+    '/api/public/billing/paddle': {
+      id: '/api/public/billing/paddle'
+      path: '/api/public/billing/paddle'
+      fullPath: '/api/public/billing/paddle'
+      preLoaderRoute: typeof ApiPublicBillingPaddleRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/cron/run-execution-job': {
@@ -397,7 +396,7 @@ const rootRouteChildren: RootRouteChildren = {
   SdkRoute: SdkRoute,
   TermsRoute: TermsRoute,
   OauthGmailReturnRoute: OauthGmailReturnRoute,
-  ApiPublicBillingFlutterwaveRoute: ApiPublicBillingFlutterwaveRoute,
+  ApiPublicBillingPaddleRoute: ApiPublicBillingPaddleRoute,
   ApiPublicCronRunExecutionJobRoute: ApiPublicCronRunExecutionJobRoute,
   ApiPublicCronRunScheduledRoute: ApiPublicCronRunScheduledRoute,
 }

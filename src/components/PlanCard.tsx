@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import type { BillingPlan } from "@/lib/billing.functions";
 
 export const money = (amount: number, currency: string) =>
-  new Intl.NumberFormat("en-UG", { style: "currency", currency, maximumFractionDigits: 0 }).format(amount);
+  new Intl.NumberFormat("en-US", { style: "currency", currency, maximumFractionDigits: Number.isInteger(amount) ? 0 : 2 }).format(amount);
 
 const limit = (value: number | null) => (value === null ? "Unlimited" : value.toLocaleString("en"));
 
@@ -17,8 +17,7 @@ export function PlanCard({ plan, children }: { plan: BillingPlan; children?: Rea
       <ul className="mt-4 flex-1 space-y-1.5 text-sm text-muted-foreground">
         <li>{limit(plan.liveAutomations)} live automations</li>
         <li>{limit(plan.monthlyRuns)} live runs a month</li>
-        <li>{limit(plan.monthlyAiSteps)} AI steps a month</li>
-        <li>{limit(plan.monthlyAiPlans)} AI-built flows a month</li>
+        <li>{limit(plan.aiCredits)} AI credits a month</li>
       </ul>
       {children ? <div className="mt-5 space-y-2">{children}</div> : null}
     </div>

@@ -1,10 +1,10 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { aiConfig, askModel } from "@/lib/ai-provider.server";
+import { askModel } from "@/lib/ai-provider.server";
 
-async function ask(prompt: string): Promise<string | null> {
-  const answer = await askModel([
+async function ask(userId: string, prompt: string): Promise<string | null> {
+  const answer = await askModel(userId, [
     { role: "system", content: "You are a senior automation support engineer. Be specific, short, practical." },
     { role: "user", content: prompt },
   ]);
@@ -27,9 +27,9 @@ export const explainFailure = createServerFn({ method: "POST" })
     const log = steps
       .map((s) => `${s.step_index + 1}. ${s.node_label} — ${s.status}${s.error_detail ? ` — ${s.error_detail}` : ""} — output: ${JSON.stringify(s.output_snapshot ?? {}).slice(0, 300)}`)
       .join("\n");
-    // Paid model calls are metered; without quota the offline explanation is used.
-    const quota = aiConfig() ? await context.supabase.rpc("consume_ai_plan_quota", { _task: "compose_flow" }) : null;
-    const answer = !quota?.data ? null : await ask(
+    // Without AI credits the offline explanation is used.
+    const answer = await ask(
+      context.userId,
       `A workflow run ended with status "${run.status}". Summary: ${run.error_summary ?? "none"}.\nSteps:\n${log}\n\nIn 2-4 sentences: say exactly which step broke and why, then give the one concrete fix the user should make in the studio. No generic advice.`,
     );
     if (answer) return { explanation: answer, source: "ai" as const };

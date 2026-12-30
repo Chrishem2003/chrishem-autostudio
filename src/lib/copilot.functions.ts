@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { aiConfig, askModel } from "@/lib/ai-provider.server";
+import { askModel } from "@/lib/ai-provider.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export interface ComposeInput {
@@ -37,14 +37,6 @@ export const composeFlow = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ context, data }): Promise<ComposeResult> => {
-    if (!aiConfig()) return { ok: false, defIds: [], rationale: "", error: "AI is not configured on this deployment." };
-
-    // Fails closed: no quota record means no paid model call.
-    const { data: usageId, error: quotaError } = await context.supabase.rpc("consume_ai_plan_quota", { _task: "compose_flow" });
-    if (quotaError || !usageId) {
-      return { ok: false, defIds: [], rationale: "", error: "AI planning limit reached for your plan, or unavailable. The offline planner is available." };
-    }
-
     const catalog = data.candidates
       .map((c) => `${c.id} | ${c.kind} | ${c.tool} | ${c.label} — ${c.summary}`)
       .join("\n");
@@ -63,13 +55,14 @@ export const composeFlow = createServerFn({ method: "POST" })
 
     try {
       const answer = await askModel(
+        context.userId,
         [
           { role: "system", content: "You are an automation architect. You answer with strict JSON and nothing else." },
           { role: "user", content: prompt },
         ],
-        25_000,
+        { timeoutMs: 25_000 },
       );
-      if (!answer.ok) return { ok: false, defIds: [], rationale: "", error: `AI planner unavailable (${answer.status}).` };
+      if (!answer.ok) return { ok: false, defIds: [], rationale: "", error: answer.error };
       const text = answer.text;
 
       const jsonSlice = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);

@@ -26,20 +26,40 @@ docker run --env-file .env -p 3000:3000 autostudio
 Other targets: set `NITRO_PRESET` (`cloudflare-module`, `netlify`, `vercel`) before `bun run build`. Only the Node build has been tested.
 Vercel's free Hobby plan is for non-commercial use only; a paid app there needs Pro.
 
-## 3. Payments (Flutterwave)
+## 3. Payments (Paddle)
 
-1. Open a Flutterwave business account and complete verification for Uganda. Enable mobile money and cards.
-2. Put the secret key in `FLW_SECRET_KEY`.
-3. Settings > Webhooks: URL `https://YOUR-DOMAIN/api/public/billing/flutterwave`, choose a long secret hash,
-   put the same value in `FLW_SECRET_HASH`, and enable retries.
-4. Optional card auto-renew: create a monthly payment plan per paid plan (same amount and currency), then
-   `update billing_plans set flw_payment_plan_id = '12345' where plan = 'starter';`
-   Changing a price means creating a new payment plan.
+Paddle is the merchant of record: it sells to your customers, handles sales tax and pays you.
+Uganda is not on its unsupported seller list, but Paddle still reviews every account. Start the review early
+and confirm the payout method before relying on it. Paddle takes cards and wallets, **not mobile money**.
+Do all of this in the sandbox first, then repeat it in the live account.
 
-Mobile money cannot be charged automatically, so those customers buy one month at a time.
+1. Catalog: create monthly prices for Starter $12, Pro $39, Business $99 and a one-time price of $10 for the credit pack.
+2. Put each price id in the database:
+   ```sql
+   update billing_plans set paddle_price_id = 'pri_...' where plan = 'starter';  -- also 'pro', 'business'
+   update credit_packs set paddle_price_id = 'pri_...' where pack = 'boost';
+   ```
+3. Checkout settings: set the default payment link to `https://YOUR-DOMAIN/billing` (the domain needs approval).
+4. Developer tools: create an API key (`PADDLE_API_KEY`) and a client-side token (`VITE_PADDLE_CLIENT_TOKEN`).
+5. Notifications: add `https://YOUR-DOMAIN/api/public/billing/paddle` with the events `transaction.completed`,
+   `subscription.canceled`, `adjustment.created` and `adjustment.updated`. Put its secret in `PADDLE_WEBHOOK_SECRET`.
+6. When live, set `PADDLE_ENV=production` and `VITE_PADDLE_ENV=production`, then rebuild.
 
-Change prices and allowances any time, for example:
-`update billing_plans set price = 40000, monthly_runs = 3000 where plan = 'starter';`
+### Why you do not lose money on AI
+
+Every AI call reserves its worst-case cost from the customer's credits before it runs, and returns the unused part.
+No credits, no call. 1 credit is $0.001 at your selling price, which is `AI_MARKUP` (default 3) times the provider cost.
+
+| Sale | Price | Paddle fee (5% + $0.50) | Most AI can cost you | Left before hosting and tax |
+|---|---|---|---|---|
+| Starter | $12 | $1.10 | $1.00 | about $9.90 |
+| Pro | $39 | $2.45 | $4.00 | about $32.55 |
+| Business | $99 | $5.45 | $11.67 | about $81.88 |
+| Credit pack | $10 | $1.00 | $1.67 | about $7.33 |
+
+This holds only if `AI_INPUT_USD_PER_MTOK` and `AI_OUTPUT_USD_PER_MTOK` match your model's real price.
+Free users are the one AI cost you pay yourself: at most `AI_DAILY_FREE_CREDIT_CAP` across all of them,
+about $0.33 a day at the defaults. Refunds and chargebacks remove what was bought, but AI already used is gone.
 
 ## 4. Give yourself no limits
 
@@ -52,7 +72,8 @@ select id, 'owner', 'infinity' from auth.users where email = 'YOUR-EMAIL';
 
 ## 5. AI and Gmail
 
-- AI: set `AI_API_KEY`, `AI_MODEL` and, if not OpenAI, `AI_API_BASE_URL`. Set a spending limit at the provider.
+- AI: set `AI_API_KEY`, `AI_MODEL`, the two price variables and, if not OpenAI, `AI_API_BASE_URL`.
+  Use prepaid billing or a hard spending limit at the provider too.
 - Gmail: in Google Cloud enable the Gmail API, create a web OAuth client with redirect URI
   `https://YOUR-DOMAIN/oauth/gmail/return`, and set `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
   Sending mail is a restricted-access permission: Google must verify your app before the public can connect.
@@ -69,14 +90,11 @@ Live execution ships **off**. Do not sell plans until it works on your deploymen
 
 ## 7. Before taking real money
 
-- [ ] With test keys: buy a plan by mobile money and by card; confirm Billing updates and a repeated webhook adds no time.
-- [ ] If offering auto-renew, confirm a renewal charge is credited (check with a live low-price plan; test mode may
-      report altered customer emails).
+- [ ] In the sandbox: subscribe, upgrade, buy a pack, cancel and refund; check Billing after each.
 - [ ] Set `VITE_SUPPORT_EMAIL`, and have the Terms and Privacy pages reviewed. They are drafts, not legal advice.
 - [ ] Check your duties under Uganda's Data Protection and Privacy Act (registration) and with URA (tax).
-- [ ] Switch Flutterwave to live keys.
+- [ ] Switch Paddle to the live account.
 
 ## Not built yet
 
-Refunds and chargebacks do not remove access automatically (edit `subscriptions`). There are no receipt or
-expiry-reminder emails from the app, no team accounts, and no admin dashboard.
+No mobile money, no expiry-reminder emails from the app, no team accounts and no admin dashboard.
