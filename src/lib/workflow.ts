@@ -212,7 +212,7 @@ export function exportForN8n(wf: Workflow) {
       return {
         id: n.id,
         name: n.name,
-        type: `lovable.${n.defId}`,
+        type: `autostudio.${n.defId}`,
         typeVersion: 1,
         position: [Math.round(n.x), Math.round(n.y)],
         parameters: { tool: def?.tool ?? "core", ...n.config },

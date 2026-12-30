@@ -1,0 +1,20 @@
+FROM oven/bun:1.2.22 AS build
+WORKDIR /app
+COPY package.json bun.lock bunfig.toml ./
+RUN bun install --frozen-lockfile
+COPY . .
+# Public values only: these are compiled into the browser bundle.
+ARG VITE_SUPABASE_URL
+ARG VITE_SUPABASE_PUBLISHABLE_KEY
+ARG VITE_APP_URL
+ARG VITE_SUPPORT_EMAIL
+ENV NITRO_PRESET=node-server
+RUN bun run build
+
+FROM node:22-slim
+WORKDIR /app
+ENV NODE_ENV=production PORT=3000
+COPY --from=build /app/.output ./.output
+USER node
+EXPOSE 3000
+CMD ["node", ".output/server/index.mjs"]

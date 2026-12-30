@@ -32,7 +32,7 @@ function SdkPage() {
   const [height, setHeight] = useState(820);
 
   // Embed snippets always point at the published app so copied code works anywhere.
-  const base = "https://chrishem-autostudio.lovable.app";
+  const base = (import.meta.env["VITE_APP_URL"] as string | undefined) ?? "https://your-domain.com";
   const src = useMemo(() => {
     const q = new URLSearchParams();
     if (vertical) q.set("vertical", vertical);

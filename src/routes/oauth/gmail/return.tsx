@@ -19,22 +19,15 @@ function GmailReturn() {
   const [message, setMessage] = useState("Finishing connection…");
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
-    const notify = (type: "appUserConnectorOAuthComplete" | "appUserConnectorOAuthFailed", code?: string) => {
-      window.opener?.postMessage({ type, connectorId: "google_mail", code: code ?? null }, window.location.origin);
-      window.close();
-    };
-    if (p.get("success") !== "true") {
-      setMessage(p.get("error") ?? "Gmail connection didn't complete.");
-      notify("appUserConnectorOAuthFailed");
-      return;
-    }
     const code = p.get("code");
-    if (!code) {
-      if (p.get("offline_access_allowed") === "false") return notify("appUserConnectorOAuthComplete");
-      setMessage("Gmail connection finished without a code.");
-      return notify("appUserConnectorOAuthFailed");
-    }
-    notify("appUserConnectorOAuthComplete", code);
+    const state = p.get("state");
+    const ok = Boolean(code && state);
+    if (!ok) setMessage(p.get("error") === "access_denied" ? "Gmail permission was not granted." : "Gmail connection didn't complete.");
+    window.opener?.postMessage(
+      { type: ok ? "gmailOAuthComplete" : "gmailOAuthFailed", code, state },
+      window.location.origin,
+    );
+    window.close();
   }, []);
   return <p className="p-6 text-sm text-muted-foreground">{message}</p>;
 }

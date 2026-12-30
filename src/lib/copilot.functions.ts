@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { aiConfig, askModel } from "@/lib/ai-provider.server";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export interface ComposeInput {
@@ -14,7 +15,6 @@ export interface ComposeResult {
   error?: string;
 }
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/responses";
 
 /**
  * Turns a business outcome sentence into an ordered list of step ids picked from
@@ -37,13 +37,12 @@ export const composeFlow = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ context, data }): Promise<ComposeResult> => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) return { ok: false, defIds: [], rationale: "", error: "AI is not configured on this deployment." };
+    if (!aiConfig()) return { ok: false, defIds: [], rationale: "", error: "AI is not configured on this deployment." };
 
     // Fails closed: no quota record means no paid model call.
     const { data: usageId, error: quotaError } = await context.supabase.rpc("consume_ai_plan_quota", { _task: "compose_flow" });
     if (quotaError || !usageId) {
-      return { ok: false, defIds: [], rationale: "", error: "AI planning limit reached or unavailable (20 per hour). The offline planner is available." };
+      return { ok: false, defIds: [], rationale: "", error: "AI planning limit reached for your plan, or unavailable. The offline planner is available." };
     }
 
     const catalog = data.candidates
@@ -63,37 +62,15 @@ export const composeFlow = createServerFn({ method: "POST" })
     ].join("\n");
 
     try {
-      const res = await fetch(GATEWAY, {
-        method: "POST",
-        signal: AbortSignal.timeout(25_000),
-        headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-        body: JSON.stringify({
-          model: "openai/gpt-6-astra",
-          input: [
-            {
-              role: "system",
-              content: "You are an automation architect. You answer with strict JSON and nothing else.",
-            },
-            { role: "user", content: prompt },
-          ],
-        }),
-      });
-
-      const bodyText = await res.text();
-      if (!res.ok) {
-        return { ok: false, defIds: [], rationale: "", error: `AI planner unavailable (${res.status}).` };
-      }
-
-      const parsed = JSON.parse(bodyText) as {
-        output_text?: string;
-        output?: Array<{ content?: Array<{ text?: string; type?: string }> }>;
-      };
-      const text =
-        parsed.output_text ??
-        (parsed.output ?? [])
-          .flatMap((o) => o.content ?? [])
-          .map((c) => c.text ?? "")
-          .join("");
+      const answer = await askModel(
+        [
+          { role: "system", content: "You are an automation architect. You answer with strict JSON and nothing else." },
+          { role: "user", content: prompt },
+        ],
+        25_000,
+      );
+      if (!answer.ok) return { ok: false, defIds: [], rationale: "", error: `AI planner unavailable (${answer.status}).` };
+      const text = answer.text;
 
       const jsonSlice = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
       const plan = JSON.parse(jsonSlice) as { defIds?: unknown; rationale?: unknown };

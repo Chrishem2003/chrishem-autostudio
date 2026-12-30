@@ -10,7 +10,7 @@
 - [ ] Confirm the project ref and target environment with a second person before applying migrations.
 - [ ] Confirm the application deployment includes `POST /api/public/cron/run-execution-job`.
 - [ ] Configure the server-side Supabase URL and service-role key in the deployment secret store.
-- [ ] Configure `LOVABLE_CRON_SECRET` in the deployment secret store; do not expose it as a client-side `VITE_*` variable.
+- [ ] Configure `CRON_SECRET` in the deployment secret store; do not expose it as a client-side `VITE_*` variable.
 - [ ] Keep `AUTOSTUDIO_DURABLE_QUEUE_ENABLED=false` while validating the worker endpoint.
 - [ ] In staging, disable or de-publish unrelated live automations so a rollout test cannot trigger unintended external actions.
 
@@ -107,6 +107,6 @@ GitHub CI currently validates the worker code and the migration against a dispos
 ## Branching and AI steps
 
 - Apply `supabase/migrations/20261227090000_ai_step_quota.sql` before enabling AI steps.
-- `AUTOSTUDIO_AI_STEPS_ENABLED=true` turns on live AI steps (needs `LOVABLE_API_KEY`). Default is off.
+- `AUTOSTUDIO_AI_STEPS_ENABLED=true` turns on live AI steps (needs `AI_API_KEY` and `AI_MODEL`). Default is off.
 - In staging, run a flow with a Branch step both ways and confirm only the chosen path records step logs.
 - Paths run one after another. A failure on any path halts the whole run. Loops are still rejected.

@@ -1,7 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 
 export const Route = createFileRoute("/auth")({
   head: () => ({
@@ -49,8 +48,8 @@ function AuthPage() {
   };
 
   const google = async () => {
-    const r = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
-    if (r.error) setMsg(r.error.message ?? "Google sign-in failed");
+    const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/auth" } });
+    if (error) setMsg(error.message);
   };
 
   return (
@@ -74,6 +73,9 @@ function AuthPage() {
             {busy ? "…" : mode === "in" ? "Sign in" : "Sign up"}
           </button>
         </form>
+        <p className="mt-4 text-[11px] text-muted-foreground">
+          By continuing you accept the <Link to="/terms" className="underline">Terms</Link> and <Link to="/privacy" className="underline">Privacy Policy</Link>.
+        </p>
         {msg && <p className="mt-3 text-sm text-muted-foreground">{msg}</p>}
         <button onClick={() => setMode(mode === "in" ? "up" : "in")} className="mt-4 text-xs text-primary">
           {mode === "in" ? "New here? Create an account" : "Have an account? Sign in"}

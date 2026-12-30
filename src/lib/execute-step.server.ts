@@ -1,4 +1,4 @@
-import { callAsAppUser, appUserReconnectRequired } from "@/integrations/lovable/appUserConnector";
+import { sendRawEmail } from "@/integrations/google/gmail.server";
 import { getConnectionForUser } from "@/lib/app-user-connections.server";
 import { buildChatRequest, isChatMessageStep } from "@/lib/chat-steps";
 import { buildGmailMessage, isGmailSendStep, toRawEmail } from "@/lib/gmail-steps";
@@ -12,9 +12,7 @@ import { runAiStep } from "@/lib/ai-steps.server";
 import { isAiStepsEnabled } from "@/lib/runtime-feature-gates";
 import type { WorkflowNode } from "@/lib/workflow";
 
-const GMAIL_GATEWAY = "https://connector-gateway.lovable.dev";
 const GMAIL_CONNECTOR = "google_mail";
-const GMAIL_SCOPES = ["https://www.googleapis.com/auth/gmail.send"];
 const GMAIL_VERIFICATION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const outboundTransportReady = () => process.env["AUTOSTUDIO_OUTBOUND_TRANSPORT_READY"] === "true";
 
@@ -187,21 +185,9 @@ export async function executeStep(args: {
       return result("failed", "Gmail needs a fresh test email before live execution. Open Accounts and verify Gmail.", 0);
     }
 
-    const response = await callAsAppUser({
-      gatewayBaseUrl: GMAIL_GATEWAY,
-      connectionAPIKey: connection.key,
-      connectorId: GMAIL_CONNECTOR,
-      path: "/gmail/v1/users/me/messages/send",
-      requiredScopes: GMAIL_SCOPES,
-      init: {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ raw: toRawEmail(message) }),
-        signal: AbortSignal.timeout(30_000),
-      },
-    });
-    if (await appUserReconnectRequired(response) || response.status === 401 || response.status === 403) {
-      await response.arrayBuffer().catch(() => undefined);
+    const response = await sendRawEmail(connection.key, toRawEmail(message));
+    if (response === "reconnect" || response.status === 401 || response.status === 403) {
+      if (response !== "reconnect") await response.arrayBuffer().catch(() => undefined);
       const { markConnectionUnverified } = await import("@/lib/app-user-connections.server");
       await markConnectionUnverified(userId, GMAIL_CONNECTOR);
       return result("failed", "Gmail access needs renewing. Reconnect Gmail and verify it again.");

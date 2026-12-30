@@ -1,59 +1,28 @@
 import { createServerFn } from "@tanstack/react-start";
-import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertDirectProviderExecutionDisabled } from "@/lib/direct-execution-policy";
 import { buildGmailMessage, toRawEmail } from "./gmail-steps";
 
-const GATEWAY = "https://connector-gateway.lovable.dev";
 const CONNECTOR = "google_mail";
-const SCOPES = [
-  "https://www.googleapis.com/auth/userinfo.email",
-  "https://www.googleapis.com/auth/gmail.send",
-];
 
 export const startGmailConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const clientKey = process.env["GOOGLE_MAIL_APP_USER_CONNECTOR_CLIENT_API_KEY"];
-    if (!clientKey) throw new Error("Gmail isn't set up for this app yet.");
-    const { authorizeAppUserOAuth } = await import("@/integrations/lovable/appUserConnector");
-    const { getConnectionForUser } = await import("./app-user-connections.server");
-    const request = getRequest();
-    const url = new URL(request.url);
-    const sandboxHost = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
-    const returnUrl = new URL("/oauth/gmail/return", sandboxHost ? `https://${sandboxHost}` : url.origin).toString();
-    const existing = await getConnectionForUser(context.userId, CONNECTOR);
-    const { authorizationUrl } = await authorizeAppUserOAuth({
-      gatewayBaseUrl: GATEWAY,
-      connectorId: CONNECTOR,
-      appUserId: context.userId,
-      clientAPIKey: clientKey,
-      returnUrl,
-      connectionAPIKey: existing?.key,
-      credentialsConfiguration: { scopes: SCOPES },
-    });
-    return { authorizationUrl };
+    const { authorizationUrl } = await import("@/integrations/google/gmail.server");
+    return { authorizationUrl: authorizationUrl(context.userId) };
   });
-
-async function lookupEmail(key: string): Promise<string | null> {
-  const { callAsAppUser } = await import("@/integrations/lovable/appUserConnector");
-  const res = await callAsAppUser({ gatewayBaseUrl: GATEWAY, connectionAPIKey: key, connectorId: CONNECTOR, path: "/gmail/v1/users/me/profile", requiredScopes: SCOPES });
-  if (!res.ok) return null;
-  const j = (await res.json()) as { emailAddress?: string };
-  return j.emailAddress ?? null;
-}
 
 export const completeGmailConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ code: z.string().min(1).max(4000) }).parse(d))
+  .inputValidator((d) => z.object({ code: z.string().min(1).max(4000), state: z.string().min(1).max(500) }).parse(d))
   .handler(async ({ data, context }) => {
-    const { exchangeAppUserOAuthCode } = await import("@/integrations/lovable/appUserConnector");
+    const google = await import("@/integrations/google/gmail.server");
     const { saveConnectionKeyForUser } = await import("./app-user-connections.server");
-    const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(GATEWAY, data.code);
-    if (connectorId !== CONNECTOR) throw new Error("Connection returned for the wrong app.");
-    const email = await lookupEmail(connectionAPIKey).catch(() => null);
-    await saveConnectionKeyForUser(context.userId, CONNECTOR, connectionAPIKey, email);
+    if (!google.verifyState(data.state, context.userId)) throw new Error("This Gmail connection request expired. Start again.");
+    const { refreshToken, accessToken } = await google.exchangeCode(data.code);
+    const email = await google.lookupEmail(accessToken).catch(() => null);
+    await saveConnectionKeyForUser(context.userId, CONNECTOR, refreshToken, email);
     return { ok: true, email };
   });
 
@@ -65,14 +34,32 @@ export const getGmailStatus = createServerFn({ method: "GET" })
     return { connected: !!conn, email: conn?.email ?? null };
   });
 
+/** Emails the connected address itself; success unlocks live Gmail steps. */
+export const sendGmailTest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { getConnectionForUser, markConnectionVerified } = await import("./app-user-connections.server");
+    const { sendRawEmail } = await import("@/integrations/google/gmail.server");
+    const conn = await getConnectionForUser(context.userId, CONNECTOR);
+    if (!conn?.email) throw new Error("Connect Gmail first.");
+    const { data: allowed, error } = await context.supabase.rpc("consume_gmail_test_quota" as never);
+    if (error || !allowed) throw new Error("Test email limit reached (3 per hour). Try again later.");
+    const message = buildGmailMessage({ to: conn.email, subject: "AutoStudio test email", body: "Your Gmail connection works." }, "Test");
+    if (!message || "error" in message) throw new Error("Could not build the test email.");
+    const response = await sendRawEmail(conn.key, toRawEmail(message));
+    if (response === "reconnect" || !response.ok) throw new Error("Gmail did not accept the test email. Reconnect Gmail and try again.");
+    await markConnectionVerified(context.userId, CONNECTOR);
+    return { ok: true, email: conn.email };
+  });
+
 export const disconnectGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { disconnectAppUser } = await import("@/integrations/lovable/appUserConnector");
+    const { revoke } = await import("@/integrations/google/gmail.server");
     const { getConnectionForUser, deleteConnectionForUser } = await import("./app-user-connections.server");
     const conn = await getConnectionForUser(context.userId, CONNECTOR);
     if (conn) {
-      await disconnectAppUser({ gatewayBaseUrl: GATEWAY, connectionAPIKey: conn.key, connectorId: CONNECTOR }).catch(() => {});
+      await revoke(conn.key).catch(() => {});
       await deleteConnectionForUser(context.userId, CONNECTOR);
     }
     return { ok: true };

@@ -16,9 +16,14 @@ import { Route as EmbedRouteImport } from './routes/embed'
 import { Route as GalleryRouteImport } from './routes/gallery'
 import { Route as ImpactRouteImport } from './routes/impact'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
+import { Route as PricingRouteImport } from './routes/pricing'
+import { Route as PrivacyRouteImport } from './routes/privacy'
 import { Route as SdkRouteImport } from './routes/sdk'
+import { Route as TermsRouteImport } from './routes/terms'
+import { Route as AuthenticatedBillingRouteImport } from './routes/_authenticated/billing'
 import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authenticated/workspace'
 import { Route as OauthGmailReturnRouteImport } from './routes/oauth/gmail/return'
+import { Route as ApiPublicBillingFlutterwaveRouteImport } from './routes/api/public/billing/flutterwave'
 import { Route as ApiPublicCronRunExecutionJobRouteImport } from './routes/api/public/cron/run-execution-job'
 import { Route as ApiPublicCronRunScheduledRouteImport } from './routes/api/public/cron/run-scheduled'
 
@@ -56,10 +61,30 @@ const MarketplaceRoute = MarketplaceRouteImport.update({
   path: '/marketplace',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PricingRoute = PricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacyRoute = PrivacyRouteImport.update({
+  id: '/privacy',
+  path: '/privacy',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SdkRoute = SdkRouteImport.update({
   id: '/sdk',
   path: '/sdk',
   getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedBillingRoute = AuthenticatedBillingRouteImport.update({
+  id: '/billing',
+  path: '/billing',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedWorkspaceRoute = AuthenticatedWorkspaceRouteImport.update({
   id: '/workspace',
@@ -71,6 +96,12 @@ const OauthGmailReturnRoute = OauthGmailReturnRouteImport.update({
   path: '/oauth/gmail/return',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicBillingFlutterwaveRoute =
+  ApiPublicBillingFlutterwaveRouteImport.update({
+    id: '/api/public/billing/flutterwave',
+    path: '/api/public/billing/flutterwave',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicCronRunExecutionJobRoute =
   ApiPublicCronRunExecutionJobRouteImport.update({
     id: '/api/public/cron/run-execution-job',
@@ -91,9 +122,14 @@ export interface FileRoutesByFullPath {
   '/gallery': typeof GalleryRoute
   '/impact': typeof ImpactRoute
   '/marketplace': typeof MarketplaceRoute
+  '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sdk': typeof SdkRoute
+  '/terms': typeof TermsRoute
+  '/billing': typeof AuthenticatedBillingRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
+  '/api/public/billing/flutterwave': typeof ApiPublicBillingFlutterwaveRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
 }
@@ -104,9 +140,14 @@ export interface FileRoutesByTo {
   '/gallery': typeof GalleryRoute
   '/impact': typeof ImpactRoute
   '/marketplace': typeof MarketplaceRoute
+  '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sdk': typeof SdkRoute
+  '/terms': typeof TermsRoute
+  '/billing': typeof AuthenticatedBillingRoute
   '/workspace': typeof AuthenticatedWorkspaceRoute
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
+  '/api/public/billing/flutterwave': typeof ApiPublicBillingFlutterwaveRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
 }
@@ -119,9 +160,14 @@ export interface FileRoutesById {
   '/gallery': typeof GalleryRoute
   '/impact': typeof ImpactRoute
   '/marketplace': typeof MarketplaceRoute
+  '/pricing': typeof PricingRoute
+  '/privacy': typeof PrivacyRoute
   '/sdk': typeof SdkRoute
+  '/terms': typeof TermsRoute
+  '/_authenticated/billing': typeof AuthenticatedBillingRoute
   '/_authenticated/workspace': typeof AuthenticatedWorkspaceRoute
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
+  '/api/public/billing/flutterwave': typeof ApiPublicBillingFlutterwaveRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
 }
@@ -134,9 +180,14 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/impact'
     | '/marketplace'
+    | '/pricing'
+    | '/privacy'
     | '/sdk'
+    | '/terms'
+    | '/billing'
     | '/workspace'
     | '/oauth/gmail/return'
+    | '/api/public/billing/flutterwave'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
   fileRoutesByTo: FileRoutesByTo
@@ -147,9 +198,14 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/impact'
     | '/marketplace'
+    | '/pricing'
+    | '/privacy'
     | '/sdk'
+    | '/terms'
+    | '/billing'
     | '/workspace'
     | '/oauth/gmail/return'
+    | '/api/public/billing/flutterwave'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
   id:
@@ -161,9 +217,14 @@ export interface FileRouteTypes {
     | '/gallery'
     | '/impact'
     | '/marketplace'
+    | '/pricing'
+    | '/privacy'
     | '/sdk'
+    | '/terms'
+    | '/_authenticated/billing'
     | '/_authenticated/workspace'
     | '/oauth/gmail/return'
+    | '/api/public/billing/flutterwave'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
   fileRoutesById: FileRoutesById
@@ -176,8 +237,12 @@ export interface RootRouteChildren {
   GalleryRoute: typeof GalleryRoute
   ImpactRoute: typeof ImpactRoute
   MarketplaceRoute: typeof MarketplaceRoute
+  PricingRoute: typeof PricingRoute
+  PrivacyRoute: typeof PrivacyRoute
   SdkRoute: typeof SdkRoute
+  TermsRoute: typeof TermsRoute
   OauthGmailReturnRoute: typeof OauthGmailReturnRoute
+  ApiPublicBillingFlutterwaveRoute: typeof ApiPublicBillingFlutterwaveRoute
   ApiPublicCronRunExecutionJobRoute: typeof ApiPublicCronRunExecutionJobRoute
   ApiPublicCronRunScheduledRoute: typeof ApiPublicCronRunScheduledRoute
 }
@@ -233,12 +298,40 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MarketplaceRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pricing': {
+      id: '/pricing'
+      path: '/pricing'
+      fullPath: '/pricing'
+      preLoaderRoute: typeof PricingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacy': {
+      id: '/privacy'
+      path: '/privacy'
+      fullPath: '/privacy'
+      preLoaderRoute: typeof PrivacyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/sdk': {
       id: '/sdk'
       path: '/sdk'
       fullPath: '/sdk'
       preLoaderRoute: typeof SdkRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/billing': {
+      id: '/_authenticated/billing'
+      path: '/billing'
+      fullPath: '/billing'
+      preLoaderRoute: typeof AuthenticatedBillingRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/workspace': {
       id: '/_authenticated/workspace'
@@ -252,6 +345,13 @@ declare module '@tanstack/react-router' {
       path: '/oauth/gmail/return'
       fullPath: '/oauth/gmail/return'
       preLoaderRoute: typeof OauthGmailReturnRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/billing/flutterwave': {
+      id: '/api/public/billing/flutterwave'
+      path: '/api/public/billing/flutterwave'
+      fullPath: '/api/public/billing/flutterwave'
+      preLoaderRoute: typeof ApiPublicBillingFlutterwaveRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/cron/run-execution-job': {
@@ -272,10 +372,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedBillingRoute: typeof AuthenticatedBillingRoute
   AuthenticatedWorkspaceRoute: typeof AuthenticatedWorkspaceRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedBillingRoute: AuthenticatedBillingRoute,
   AuthenticatedWorkspaceRoute: AuthenticatedWorkspaceRoute,
 }
 
@@ -290,8 +392,12 @@ const rootRouteChildren: RootRouteChildren = {
   GalleryRoute: GalleryRoute,
   ImpactRoute: ImpactRoute,
   MarketplaceRoute: MarketplaceRoute,
+  PricingRoute: PricingRoute,
+  PrivacyRoute: PrivacyRoute,
   SdkRoute: SdkRoute,
+  TermsRoute: TermsRoute,
   OauthGmailReturnRoute: OauthGmailReturnRoute,
+  ApiPublicBillingFlutterwaveRoute: ApiPublicBillingFlutterwaveRoute,
   ApiPublicCronRunExecutionJobRoute: ApiPublicCronRunExecutionJobRoute,
   ApiPublicCronRunScheduledRoute: ApiPublicCronRunScheduledRoute,
 }

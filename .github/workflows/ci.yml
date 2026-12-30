@@ -88,3 +88,10 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/execution_jobs_smoke.sql
       - name: Verify concurrent workers claim distinct jobs
         run: bash supabase/tests/execution_jobs_concurrency.sh
+      - name: Verify billing limits and payment rules
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "create database billing_test"
+          export PGDATABASE=billing_test
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/billing_bootstrap.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261227120000_billing.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/billing_smoke.sql

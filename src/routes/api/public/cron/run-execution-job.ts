@@ -121,6 +121,14 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             .select("id")
             .single();
 
+          if (runError?.message.startsWith("PLAN_LIMIT:")) {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: `${runError.message.slice(12)} No steps were executed.`,
+              retryable: false,
+            };
+          }
           if (runError || !run) {
             throw new Error("Could not persist the queued run before execution; no workflow steps were started.");
           }

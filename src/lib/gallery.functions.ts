@@ -1,8 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import type { Database } from "@/integrations/supabase/types";
 
 export interface GalleryFlow {
   id: string;
@@ -16,9 +14,8 @@ export interface GalleryFlow {
 
 /** Public gallery: structure only — step settings are stripped so nothing private leaks. */
 export const listGallery = createServerFn({ method: "GET" }).handler(async (): Promise<GalleryFlow[]> => {
-  const sb = createClient<Database>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, {
-    auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
-  });
+  // Service role: the table has no public read policy, so only the stripped fields below leave the server.
+  const { supabaseAdmin: sb } = await import("@/integrations/supabase/client.server");
   const { data, error } = await sb
     .from("automations")
     .select("id, name, description, vertical, published_at, flow_json")

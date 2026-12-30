@@ -145,6 +145,7 @@ export const executeAutomationFlow = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
+    if (runError?.message.startsWith("PLAN_LIMIT:")) throw new Error(`${runError.message.slice(12)} No external action was taken.`);
     if (runError || !run) throw new Error("Could not start the run log. No external action was taken.");
     activeRunId = run.id;
 

@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
       {
         property: "og:description",
         content:
-          "A copilot-first automation builder across 24 industries, 180+ apps and 3,500+ steps, exportable to n8n.",
+          "A copilot-first visual automation builder with branching, AI steps and n8n export.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

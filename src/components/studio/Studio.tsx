@@ -541,6 +541,9 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
           </span>
           {!embedded ? (
             <nav className="hidden items-center gap-2 text-xs md:flex">
+              <Link to="/pricing" className="text-muted-foreground hover:text-foreground">
+                Pricing
+              </Link>
               <Link to="/marketplace" className="text-muted-foreground hover:text-foreground">
                 Marketplace
               </Link>
