@@ -37,6 +37,6 @@ describe("immutable queued workflow intent", () => {
     expect(() => fingerprintWorkflow({ bad: Number.NaN })).toThrow(/JSON/i);
     const cyclic = {};
     cyclic.self = cyclic;
-    expect(() => fingerprintWorkflow(cyclic)).toThrow(/JSON/i);
+    expect(() => fingerprintWorkflow(cyclic)).toThrow(/circular/i);
   });
 });
