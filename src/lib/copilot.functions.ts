@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { NODES } from "./automation-catalog";
 import { validatePlannerStepIds } from "./copilot-plan";
 
@@ -23,6 +24,7 @@ const GATEWAY = "https://ai.gateway.lovable.dev/v1/responses";
  * offline planner in `intent.ts`.
  */
 export const composeFlow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: ComposeInput) => {
     if (!input || typeof input.intent !== "string" || input.intent.trim().length < 3) {
       throw new Error("Describe the outcome in a sentence.");
