@@ -1,3 +1,5 @@
+import * as automationCatalog from "./automation-catalog";
+
 /**
  * Reviewed connector capability registry.
  *
