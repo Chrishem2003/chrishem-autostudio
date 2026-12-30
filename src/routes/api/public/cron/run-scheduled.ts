@@ -6,6 +6,7 @@ import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { isDue } from "@/lib/schedule";
 import { scheduledExecutionIdempotencyKey } from "@/lib/scheduled-execution-key";
+import { fingerprintWorkflow } from "@/lib/workflow-fingerprint";
 
 /**
  * Scheduler producer only: validate persisted workflow data, then enqueue.
@@ -79,6 +80,7 @@ export const Route = createFileRoute("/api/public/cron/run-scheduled")({
               payload: {
                 source: "scheduler",
                 cadence,
+                workflowFingerprint: fingerprintWorkflow(prepared.workflow),
               },
               requestedBy: null,
             });

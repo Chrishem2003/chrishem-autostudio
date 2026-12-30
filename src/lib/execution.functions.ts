@@ -10,6 +10,7 @@ import { enqueueExecutionJob } from "@/lib/execution-job-queue.server";
 import { parsePersistedWorkflow } from "@/lib/persisted-workflow";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { assertLiveExecutionQueueEnabled } from "@/lib/live-execution-policy";
+import { fingerprintWorkflow } from "@/lib/workflow-fingerprint";
 
 const MAX_FLOW_RUNTIME_MS = 4 * 60 * 1000;
 
@@ -122,7 +123,7 @@ export const executeAutomationFlow = createServerFn({ method: "POST" })
         triggerType: "manual",
         idempotencyKey: "manual:" + context.userId + ":" + (data.requestId ?? crypto.randomUUID()),
         requestedBy: context.userId,
-        payload: { triggerType: "manual" },
+        payload: { triggerType: "manual", workflowFingerprint: fingerprintWorkflow(parsed.data) },
       });
       return { queued: true as const, jobId: id, status, mode: "live" as const, steps: [] as RunStep[] };
     }
