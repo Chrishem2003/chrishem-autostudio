@@ -5,27 +5,13 @@ import { buildTrace } from "../trace";
 
 const node = (id, defId, config = {}) => ({
   id, defId, x: 0, y: 0, name: id, config,
-  it("builds a structural trace without synthetic runtime variables or fake duration", () => {
-    const nodes = [
-      node("start", "trigger.manual"),
-      node("request", "action.http", { url: "https://example.com", method: "GET" }),
-    ];
-    const trace = buildTrace(workflow(nodes, chain(nodes)));
-    expect(trace.frames).toHaveLength(2);
-    expect(trace.frames.every((frame) => frame.status === "preview")).toBe(true);
-    expect(trace.frames.every((frame) => Object.keys(frame.varsIn).length === 0)).toBe(true);
-    expect(trace.frames.every((frame) => Object.keys(frame.varsOut).length === 0)).toBe(true);
-    expect(trace.frames.every((frame) => frame.added.length === 0 && frame.changed.length === 0)).toBe(true);
-    expect(trace.totalMs).toBe(0);
-  });
-
 });
 const workflow = (nodes, edges) => ({
   id: "wf", name: "Preview test", vertical: "general",
   nodes, edges, live: false, updatedAt: 0,
 });
 const chain = (nodes) => nodes.slice(1).map((n, i) => ({
-  id: `e${i}`, from: nodes[i].id, to: n.id,
+  id: "e" + i, from: nodes[i].id, to: n.id,
 }));
 
 describe("truthful workflow digital twin preview", () => {
@@ -102,5 +88,19 @@ describe("truthful workflow digital twin preview", () => {
     ];
     const wf = workflow(nodes, chain(nodes));
     expect(previewWorkflow(wf)).toEqual(previewWorkflow(wf));
+  });
+
+  it("builds a structural trace without synthetic runtime variables or fake duration", () => {
+    const nodes = [
+      node("start", "trigger.manual"),
+      node("request", "action.http", { url: "https://example.com", method: "GET" }),
+    ];
+    const trace = buildTrace(workflow(nodes, chain(nodes)));
+    expect(trace.frames).toHaveLength(2);
+    expect(trace.frames.every((frame) => frame.status === "preview")).toBe(true);
+    expect(trace.frames.every((frame) => Object.keys(frame.varsIn).length === 0)).toBe(true);
+    expect(trace.frames.every((frame) => Object.keys(frame.varsOut).length === 0)).toBe(true);
+    expect(trace.frames.every((frame) => frame.added.length === 0 && frame.changed.length === 0)).toBe(true);
+    expect(trace.totalMs).toBe(0);
   });
 });
