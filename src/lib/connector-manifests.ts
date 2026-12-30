@@ -16,6 +16,8 @@ export type ConnectorRuntime = "available-after-preflight" | "deployment-gated";
 
 export type ConnectorSideEffect = "external-message" | "arbitrary-http-request";
 export type ConnectorIdempotency = "provider-managed" | "not-guaranteed" | "safe-methods-only";
+export type ConnectorDataExposure = "recipient-content" | "user-selected-destination";
+export type ConnectorReversibility = "not-reversible-by-autostudio" | "provider-dependent";
 
 export interface ConnectorActionContract {
   /** Stable action identifier; not a marketing/catalog label. */
@@ -28,6 +30,10 @@ export interface ConnectorActionContract {
   optionalConfig: readonly string[];
   sideEffect: ConnectorSideEffect;
   idempotency: ConnectorIdempotency;
+  /** Where customer data can leave the AutoStudio trust boundary. */
+  dataExposure: ConnectorDataExposure;
+  /** Whether AutoStudio can reliably reverse the external effect. */
+  reversibility: ConnectorReversibility;
   /** Upper bound used by the executor/transport, in seconds. */
   timeoutSeconds: number;
   output: {
@@ -67,6 +73,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       optionalConfig: ["subject", "body"],
       sideEffect: "external-message",
       idempotency: "provider-managed",
+      dataExposure: "recipient-content",
+      reversibility: "not-reversible-by-autostudio",
       timeoutSeconds: 30,
       output: { fields: ["accepted", "providerMessageId"], description: "Provider acceptance result and optional provider message ID; does not guarantee recipient delivery." },
     }],
@@ -95,6 +103,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       optionalConfig: ["channel", "message", "fields"],
       sideEffect: "external-message",
       idempotency: "not-guaranteed",
+      dataExposure: "recipient-content",
+      reversibility: "not-reversible-by-autostudio",
       timeoutSeconds: 30,
       output: { fields: ["httpStatus"], description: "Webhook HTTP acceptance result; provider-side delivery may differ." },
     }],
@@ -123,6 +133,8 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       optionalConfig: ["method", "body", "timeout"],
       sideEffect: "arbitrary-http-request",
       idempotency: "safe-methods-only",
+      dataExposure: "user-selected-destination",
+      reversibility: "provider-dependent",
       timeoutSeconds: 30,
       output: { fields: ["httpStatus"], description: "HTTP status only; response bodies and credentials are not exposed to downstream mappings." },
     }],
@@ -283,6 +295,8 @@ export interface CatalogCapabilityRecord {
   runtime: ConnectorRuntime | null;
   sideEffect: ConnectorSideEffect | null;
   idempotency: ConnectorIdempotency | null;
+  dataExposure: ConnectorDataExposure | null;
+  reversibility: ConnectorReversibility | null;
   timeoutSeconds: number | null;
   requiredConfig: readonly string[];
   optionalConfig: readonly string[];
@@ -317,6 +331,8 @@ export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
           runtime: null,
           sideEffect: null,
           idempotency: null,
+          dataExposure: null,
+          reversibility: null,
           timeoutSeconds: null,
           requiredConfig: [],
           optionalConfig: [],
@@ -345,6 +361,8 @@ export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
         runtime: manifest.runtime,
         sideEffect: action.sideEffect,
         idempotency: action.idempotency,
+        dataExposure: action.dataExposure,
+        reversibility: action.reversibility,
         timeoutSeconds: action.timeoutSeconds,
         requiredConfig: action.requiredConfig,
         optionalConfig: action.optionalConfig,
