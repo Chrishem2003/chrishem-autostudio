@@ -261,8 +261,7 @@ export interface CatalogCapabilityRecord {
  * connection state, credentials, or provider response data.
  */
 export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
-  const { NODES } = requireAutomationCatalog();
-  return Object.values(NODES)
+  return Object.values(automationCatalog.NODES)
     .filter((node) => node.kind === "action" || Boolean(getConnectorActionForNode(node.id, node.tool)))
     .map((node) => {
       const resolved = getConnectorActionForNode(node.id, node.tool);
@@ -316,9 +315,3 @@ export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
     .sort((a, b) => a.tool.localeCompare(b.tool) || a.label.localeCompare(b.label) || a.nodeId.localeCompare(b.nodeId));
 }
 
-/** Keep the registry independent of UI code while avoiding a second capability catalogue. */
-function requireAutomationCatalog(): typeof import("./automation-catalog") {
-  // Static import is intentionally resolved at module load; this helper exists
-  // only to keep the dependency direction explicit in this registry.
-  return automationCatalog;
-}
