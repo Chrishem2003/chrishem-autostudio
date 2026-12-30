@@ -27,3 +27,12 @@ The exported `getActionCapabilityInventory()` generates machine-readable metadat
 - `catalog-only` means there is no reviewed live action contract. The UI must not present it as connected, verified, or executable.
 
 This matrix is not a hosted staging acceptance report, a provider certification, or proof that a deployment has passed its smoke tests. Update the source manifest and its tests before changing any status.
+
+## Outbound data boundary and reversal semantics
+
+Every reviewed action contract also declares:
+
+- **Data exposure**: whether workflow content is sent to an external recipient or request data is sent to a user-selected destination.
+- **Reversibility**: whether AutoStudio can reverse the action (currently it cannot) or whether reversal depends on the destination provider.
+
+These are explicit risk disclosures, not automatic data-loss prevention or rollback guarantees. Before enabling external actions, customers should verify the recipient, payload, destination, and provider-side reversal options. The UI must never imply that a sent email or chat message can be recalled by AutoStudio.
