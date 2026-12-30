@@ -17,8 +17,7 @@ AutoStudio should not compete on a checklist of connector counts. It should aim 
 | Zapier | 10,000+ app connections and broad triggers/actions; AI agents/MCP; managed OAuth connections; governance, audit logs, usage controls, approvals, and enterprise controls. | Connector breadth is a formidable incumbent advantage. Compete with deeper outcome workflows and transparent risk/cost rather than trying to match app counts immediately. |
 | Make | Visual scenario builder; 3,500+ integrations; AI agents; live automation landscape; execution history; analytics; error handlers, retries, and enterprise governance. | Visual clarity, reusable templates, live observability, and approachable authoring are table stakes. |
 | Temporal | Durable execution with persisted progress, event history, timers, activities, and recovery after failures. | Borrow durable execution concepts; do not confuse an in-memory DAG loop with a production workflow runtime. |
-| Activepieces | Open-source automation positioning, extensibility and integration ecosystem (evaluate current feature and license details before adopting). | Open extensibility and self-hosting can be important to developers and cost-sensitive organizations; license and security review is mandatory before reuse. |
-| Relay.app | AI-assisted workflows with human review/approval in the process (verify current capabilities and pricing before any direct feature comparison). | Human work is not an exception bolted on at the end; it should be a first-class workflow node with deadlines, escalation, and context. |
+| Activepieces | TypeScript-based open integration framework, 770+ published pieces in its catalog, AI agents, MCP server, self-hosting, human approvals, project controls and open-core licensing. | A type-safe integration SDK and one governed MCP surface can turn the connector ecosystem into an agent tool layer. Evaluate open-source and enterprise license boundaries before reuse. |
 
 ## What the public product material says
 
@@ -46,11 +45,27 @@ Sources:
 - https://www.make.com/ai-automation
 - https://www.make.com/
 
+### Activepieces
+Activepieces positions its platform around a TypeScript pieces framework, AI agents, MCP, self-hosting, project-level access controls and human-in-the-loop steps. Its current public catalog page advertises 777 pieces and 7,034 actions; these figures are dynamic and should be rechecked before use in external material. Its MCP documentation also exposes tool categories including view, edit, publish/run and delete, which reinforces the need for action-level authorization.
+
+Sources:
+- https://www.activepieces.com/docs/overview/welcome
+- https://www.activepieces.com/pieces
+- https://www.activepieces.com/mcp
+- https://github.com/activepieces/activepieces
+
 ### Temporal
 Temporal's durable execution documentation explains that workflow progress is persisted and resumes after transient failures, while permanent failures preserve state until the cause is fixed. This is an important distinction from simple retry loops.
 
 Source:
 - https://docs.temporal.io/durable-execution
+
+### Execution scaling lessons from n8n
+n8n documents queue mode, multiple worker processes, concurrency limits, execution-data pruning and external storage as scaling considerations. AutoStudio should similarly separate user-facing control plane from worker execution and make tenant concurrency, backpressure and retention explicit.
+
+Sources:
+- https://docs.n8n.io/hosting/scaling/overview/
+- https://github.com/n8n-io/n8n-docs/blob/main/docs/deploy/host-n8n/configure-n8n/scaling.md
 
 ## Strategic gaps to pursue
 
