@@ -235,6 +235,41 @@ export type CatalogCapabilityStatus =
   | "user-verification-required"
   | "deployment-gated";
 
+export type ExecutionRiskLevel = "unsupported" | "blocked" | "elevated" | "controlled";
+
+export interface ExecutionRiskProfile {
+  level: ExecutionRiskLevel;
+  label: string;
+  reason: string;
+  humanReviewRecommended: boolean;
+}
+
+/** Conservative risk summary derived only from reviewed action contracts. */
+export function getActionExecutionRisk(defId: string, tool?: string): ExecutionRiskProfile {
+  const resolved = getConnectorActionForNode(defId, tool);
+  if (!resolved) return {
+    level: "unsupported", label: "Not execution-ready",
+    reason: "No reviewed live action contract exists.", humanReviewRecommended: true,
+  };
+  const { manifest, action } = resolved;
+  if (manifest.runtime === "deployment-gated") return {
+    level: "blocked", label: "Blocked by deployment gate",
+    reason: manifest.requiredChecks.join("; "), humanReviewRecommended: true,
+  };
+  if (action.idempotency === "not-guaranteed" || action.sideEffect === "arbitrary-http-request") return {
+    level: "elevated", label: "Elevated side-effect risk",
+    reason: "The action can affect an external system and safe replay is not guaranteed.", humanReviewRecommended: true,
+  };
+  if (action.sideEffect === "external-message") return {
+    level: "controlled", label: "External side effect",
+    reason: "This action sends a message outside AutoStudio; verify recipient and content before enabling it.", humanReviewRecommended: true,
+  };
+  return {
+    level: "controlled", label: "Controlled action",
+    reason: "A reviewed action contract exists; runtime verification still applies.", humanReviewRecommended: false,
+  };
+}
+
 export interface CatalogCapabilityRecord {
   nodeId: string;
   label: string;
@@ -252,6 +287,7 @@ export interface CatalogCapabilityRecord {
   requiredConfig: readonly string[];
   optionalConfig: readonly string[];
   requiredChecks: readonly string[];
+  risk: ExecutionRiskProfile;
 }
 
 /**
@@ -285,6 +321,7 @@ export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
           requiredConfig: [],
           optionalConfig: [],
           requiredChecks: [],
+          risk: getActionExecutionRisk(node.id, node.tool),
         };
       }
 
@@ -312,6 +349,7 @@ export function getActionCapabilityInventory(): CatalogCapabilityRecord[] {
         requiredConfig: action.requiredConfig,
         optionalConfig: action.optionalConfig,
         requiredChecks: manifest.requiredChecks,
+        risk: getActionExecutionRisk(node.id, node.tool),
       };
     })
     .sort((a, b) => a.tool.localeCompare(b.tool) || a.label.localeCompare(b.label) || a.nodeId.localeCompare(b.nodeId));
