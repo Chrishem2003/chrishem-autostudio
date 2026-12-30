@@ -29,6 +29,13 @@ This record must be completed only from the actual dedicated non-production appl
 - [ ] Confirm the new automation-heartbeat, stale-run-reconciliation and audit-write-lockdown migrations are applied.
 - [ ] Inspect table RLS, grants, policies and service-role-only RPC signatures.
 
+## Canonical OAuth callback origin
+
+- [ ] Set staging `APP_BASE_URL` to the exact canonical HTTPS origin of the staging app (origin only).
+- [ ] Confirm the OAuth provider callback is exactly `<APP_BASE_URL>/oauth/gmail/return` for the staging OAuth client.
+- [ ] Confirm missing/malformed `APP_BASE_URL` fails closed and request `Host` / `X-Forwarded-Host` cannot alter the callback.
+- [ ] Confirm staging OAuth credentials and connected accounts are isolated from production.
+
 ## Rollout gates and cron protection
 
 - [ ] Keep `AUTOSTUDIO_DURABLE_QUEUE_ENABLED=false`.
