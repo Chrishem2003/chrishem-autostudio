@@ -24,7 +24,7 @@ export function resolvePaddlePortalUrl(payload: unknown): string {
     throw new Error("paddle_portal_url_invalid");
   }
   if (parsed.protocol !== "https:" || parsed.username || parsed.password
-      || !(parsed.hostname === "paddle.com" || parsed.hostname.endsWith(".paddle.com"))) {
+      || parsed.hostname !== "customer-portal.paddle.com") {
     throw new Error("paddle_portal_url_untrusted");
   }
   return parsed.toString();
