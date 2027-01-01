@@ -68,7 +68,7 @@ begin
     if sqlerrm = 'Approval event mutation unexpectedly succeeded' then raise; end if;
     if sqlerrm <> 'Approval event evidence is append-only' then raise; end if;
   end;
-end $;
+end $$;
 
 -- A different signed-in user cannot read or decide this request.
 set role authenticated;
