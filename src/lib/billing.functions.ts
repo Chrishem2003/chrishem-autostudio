@@ -72,17 +72,30 @@ export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
     const fallbackStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
     const periodStart = account?.period_started_at ?? fallbackStart;
     const periodEnd = account?.period_ends_at ?? new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
-    const { data: rows, error: usageError } = await context.supabase
-      .from("workflow_usage_events")
-      .select("created_at, run_status, trigger_type, steps_attempted, steps_succeeded, duration_ms")
-      .eq("user_id", context.userId)
-      .gte("created_at", periodStart)
-      .lt("created_at", periodEnd)
-      .order("created_at", { ascending: false })
-      .limit(500);
-    if (usageError) throw new Error("Your usage history could not be loaded.");
-
-    const usageRows = rows ?? [];
+    // Page through the full billing period. A hard 500-row cap would silently
+    // under-report high-volume customers and create incorrect usage displays.
+    const usageRows: Array<{
+      created_at: string;
+      run_status: "success" | "failed";
+      trigger_type: "manual" | "scheduled" | "webhook";
+      steps_attempted: number;
+      steps_succeeded: number;
+      duration_ms: number;
+    }> = [];
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+      const { data: page, error: usageError } = await context.supabase
+        .from("workflow_usage_events")
+        .select("created_at, run_status, trigger_type, steps_attempted, steps_succeeded, duration_ms")
+        .eq("user_id", context.userId)
+        .gte("created_at", periodStart)
+        .lt("created_at", periodEnd)
+        .order("created_at", { ascending: false })
+        .range(offset, offset + pageSize - 1);
+      if (usageError) throw new Error("Your usage history could not be loaded.");
+      usageRows.push(...(page ?? []));
+      if (!page || page.length < pageSize) break;
+    }
     return {
       account,
       plan: account ? getPlanSummary(account.plan_code) : null,
