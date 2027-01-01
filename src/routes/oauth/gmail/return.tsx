@@ -19,22 +19,27 @@ function GmailReturn() {
   const [message, setMessage] = useState("Finishing connection…");
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
-    const notify = (type: "appUserConnectorOAuthComplete" | "appUserConnectorOAuthFailed", code?: string) => {
-      window.opener?.postMessage({ type, connectorId: "google_mail", code: code ?? null }, window.location.origin);
+    const notify = (type: "googleOAuthComplete" | "googleOAuthFailed", code?: string, state?: string) => {
+      window.opener?.postMessage(
+        { type, connectorId: "google_mail", code: code ?? null, state: state ?? null },
+        window.location.origin,
+      );
       window.close();
     };
-    if (p.get("success") !== "true") {
-      setMessage(p.get("error") ?? "Gmail connection didn't complete.");
-      notify("appUserConnectorOAuthFailed");
+    const error = p.get("error");
+    if (error) {
+      setMessage(error === "access_denied" ? "Google access was cancelled." : "Google couldn't complete the Gmail connection.");
+      notify("googleOAuthFailed");
       return;
     }
     const code = p.get("code");
-    if (!code) {
-      if (p.get("offline_access_allowed") === "false") return notify("appUserConnectorOAuthComplete");
-      setMessage("Gmail connection finished without a code.");
-      return notify("appUserConnectorOAuthFailed");
+    const state = p.get("state");
+    if (!code || !state) {
+      setMessage("Google returned an incomplete authorization response.");
+      notify("googleOAuthFailed");
+      return;
     }
-    notify("appUserConnectorOAuthComplete", code);
+    notify("googleOAuthComplete", code, state);
   }, []);
   return <p className="p-6 text-sm text-muted-foreground">{message}</p>;
 }
