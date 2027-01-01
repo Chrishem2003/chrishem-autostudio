@@ -131,23 +131,17 @@ export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
 export const createPaddleCustomerPortalSession = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<{ url: string }> => {
+    type SubscriptionQuery = {
+      eq: (column: string, value: string) => SubscriptionQuery;
+      order: (column: string, options: { ascending: boolean }) => SubscriptionQuery;
+      limit: (count: number) => SubscriptionQuery;
+      maybeSingle: () => Promise<{
+        data: { provider_customer_id: string | null; provider_subscription_id: string } | null;
+        error: { message: string } | null;
+      }>;
+    };
     const db = context.supabase as unknown as {
-      from: (table: string) => {
-        select: (columns: string) => {
-          eq: (column: string, value: string) {
-            eq: (column: string, value: string): {
-              order: (column: string, options: { ascending: boolean }) => {
-                limit: (count: number) => {
-                  maybeSingle: () => Promise<{
-                    data: { provider_customer_id: string | null; provider_subscription_id: string } | null;
-                    error: { message: string } | null;
-                  }>;
-                };
-              };
-            };
-          };
-        };
-      };
+      from: (table: string) => { select: (columns: string) => SubscriptionQuery };
     };
     const { data: subscription, error } = await db
       .from("automation_provider_subscriptions")
