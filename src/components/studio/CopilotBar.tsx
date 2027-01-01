@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { composeFlow } from "@/lib/copilot.functions";
-import { candidatesFor, planFromIntent, type Plan } from "@/lib/intent";
+import { candidatesFor, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
 import { NODES } from "@/lib/automation-catalog";
 import { KIND_STYLE } from "./kind-styles";
 import { cn } from "@/lib/utils";
@@ -54,6 +54,8 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
       setBusy(false);
     }
   };
+
+  const readiness = plan ? planReadiness(plan) : null;
 
   return (
     <div className="rounded-xl border border-primary/40 bg-card/90 p-3 backdrop-blur">
@@ -145,6 +147,36 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
               );
             })}
           </ol>
+          {readiness ? (
+            <div className="mt-3 rounded-md border border-border bg-card px-2.5 py-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
+                <span className="font-semibold text-foreground">Setup check</span>
+                <span className="text-muted-foreground">
+                  {readiness.readySteps} of {plan.steps.length} steps configured
+                </span>
+                {readiness.totalRequiredFields > 0 ? (
+                  <span className="font-medium text-amber-600">
+                    {readiness.totalRequiredFields} fields need your input
+                  </span>
+                ) : (
+                  <span className="font-medium text-emerald-600">No required fields missing</span>
+                )}
+              </div>
+              {readiness.needsSetup.length > 0 ? (
+                <ul className="mt-1.5 space-y-1 text-[11px] text-muted-foreground">
+                  {readiness.needsSetup.map((item) => (
+                    <li key={item.stepName}>
+                      <span className="font-medium text-foreground">{item.stepName}:</span>{" "}
+                      {item.fields.join(", ")}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+              <p className="mt-1.5 text-[10px] text-muted-foreground">
+                Add the pipeline, complete these settings, then run a test. Nothing is activated by generating a plan.
+              </p>
+            </div>
+          ) : null}
           {plan.notes.length ? (
             <p className="mt-2 text-[11px] text-muted-foreground">{plan.notes.join(" ")}</p>
           ) : null}
