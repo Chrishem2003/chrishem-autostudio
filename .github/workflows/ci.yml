@@ -122,3 +122,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_verified_provider_webhook_intake.sql
       - name: Verify normalized fact allowlist and lease ownership
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/verified_provider_webhook_intake_smoke.sql
+      - name: Add leased provider payment reconciliation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101200000_payment_reconciliation_worker.sql
+      - name: Verify payment event worker claims and atomic fulfilment
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/payment_reconciliation_worker_smoke.sql

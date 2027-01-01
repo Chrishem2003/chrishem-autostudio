@@ -23,6 +23,7 @@ import { Route as ApiPublicCronRunExecutionJobRouteImport } from './routes/api/p
 import { Route as ApiPublicCronRunScheduledRouteImport } from './routes/api/public/cron/run-scheduled'
 import { Route as ApiWebhooksPaddleRouteImport } from './routes/api/webhooks/paddle'
 import { Route as ApiWebhooksFlutterwaveRouteImport } from './routes/api/webhooks/flutterwave'
+import { Route as ApiPublicCronProcessPaymentEventsRouteImport } from './routes/api/public/cron/process-payment-events'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -95,6 +96,11 @@ const ApiWebhooksFlutterwaveRoute = ApiWebhooksFlutterwaveRouteImport.update({
   path: '/api/webhooks/flutterwave',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicCronProcessPaymentEventsRoute = ApiPublicCronProcessPaymentEventsRouteImport.update({
+  id: '/api/public/cron/process-payment-events',
+  path: '/api/public/cron/process-payment-events',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -110,6 +116,7 @@ export interface FileRoutesByFullPath {
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
   '/api/webhooks/flutterwave': typeof ApiWebhooksFlutterwaveRoute
+  '/api/public/cron/process-payment-events': typeof ApiPublicCronProcessPaymentEventsRoute
   '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
   '/api/webhooks/flutterwave': typeof ApiWebhooksFlutterwaveRoute
 }
@@ -159,6 +166,7 @@ export interface FileRouteTypes {
     | '/api/public/cron/run-scheduled'
     | '/api/webhooks/paddle'
     | '/api/webhooks/flutterwave'
+    | '/api/public/cron/process-payment-events'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -204,6 +212,7 @@ export interface RootRouteChildren {
   ApiPublicCronRunScheduledRoute: typeof ApiPublicCronRunScheduledRoute
   ApiWebhooksPaddleRoute: typeof ApiWebhooksPaddleRoute
   ApiWebhooksFlutterwaveRoute: typeof ApiWebhooksFlutterwaveRoute
+  ApiPublicCronProcessPaymentEventsRoute: typeof ApiPublicCronProcessPaymentEventsRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -306,6 +315,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiWebhooksFlutterwaveRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/cron/process-payment-events': {
+      id: '/api/public/cron/process-payment-events'
+      path: '/api/public/cron/process-payment-events'
+      fullPath: '/api/public/cron/process-payment-events'
+      preLoaderRoute: typeof ApiPublicCronProcessPaymentEventsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -334,6 +350,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicCronRunScheduledRoute: ApiPublicCronRunScheduledRoute,
   ApiWebhooksPaddleRoute: ApiWebhooksPaddleRoute,
   ApiWebhooksFlutterwaveRoute: ApiWebhooksFlutterwaveRoute,
+  ApiPublicCronProcessPaymentEventsRoute: ApiPublicCronProcessPaymentEventsRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
