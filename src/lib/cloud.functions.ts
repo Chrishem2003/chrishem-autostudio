@@ -423,14 +423,16 @@ export const listIntegrations = createServerFn({ method: "GET" })
       .eq("user_id", context.userId)
       .order("provider");
     if (error) throw new Error(error.message);
+    // Legacy metadata rows are not proof of an OAuth grant or working credentials.
+    // Until a provider-specific server-side exchange exists, expose them as requiring re-auth.
     return (data ?? []).map((r) => ({
       id: r.id,
       provider: r.provider,
       accountLabel: r.account_label,
       authKind: r.auth_kind,
-      status: r.status,
-      scopes: r.scopes ?? [],
-      lastVerifiedAt: r.last_verified_at,
+      status: "needs_reauth" as const,
+      scopes: [],
+      lastVerifiedAt: null,
     }));
   });
 
@@ -446,35 +448,15 @@ export const connectIntegration = createServerFn({ method: "POST" })
       })
       .parse(input),
   )
-  .handler(async ({ context, data }) => {
-    const { error } = await context.supabase.from("integrations").upsert(
-      {
-        user_id: context.userId,
-        provider: data.provider,
-        display_name: data.provider,
-        account_label: data.accountLabel ?? null,
-        auth_kind: data.authKind,
-        status: "connected",
-        scopes: data.scopes,
-        last_verified_at: new Date().toISOString(),
-      },
-      { onConflict: "user_id,provider" },
-    );
-    if (error) throw new Error(error.message);
-    return { ok: true };
+  .handler(async () => {
+    throw new Error("This provider does not have a completed server-side OAuth or credential verification flow yet. No connection was created.");
   });
 
 export const verifyIntegration = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => z.object({ integrationId: z.string().uuid() }).parse(input))
-  .handler(async ({ context, data }) => {
-    const { error } = await context.supabase
-      .from("integrations")
-      .update({ status: "connected", last_verified_at: new Date().toISOString() })
-      .eq("id", data.integrationId)
-      .eq("user_id", context.userId);
-    if (error) throw new Error(error.message);
-    return { ok: true, verifiedAt: new Date().toISOString() };
+  .handler(async () => {
+    throw new Error("A user action cannot mark an integration verified. Complete the provider-specific server-side verification first.");
   });
 
 export const disconnectIntegration = createServerFn({ method: "POST" })
