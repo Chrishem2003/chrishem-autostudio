@@ -140,7 +140,6 @@ export async function completeGoogleOAuth(input: {
   state: string;
   userId: string;
   redirectUri: string;
-  existingRefreshToken?: string | null;
 }): Promise<{ refreshToken: string; email: string }> {
   const secret = requiredEnv("GOOGLE_OAUTH_STATE_SECRET");
   if (!verifyGoogleOAuthState(input.state, input.userId, secret)) {
