@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Toaster } from "@/components/ui/sonner";
 import { SiteNav } from "@/routes/marketplace";
@@ -31,8 +31,9 @@ function SdkPage() {
   const [template, setTemplate] = useState("");
   const [height, setHeight] = useState(820);
 
-  // Embed snippets always point at the published app so copied code works anywhere.
-  const base = "https://chrishem-autostudio.lovable.app";
+  // Resolve the deployed origin at runtime so snippets follow the current host.
+  const [base, setBase] = useState("");
+  useEffect(() => setBase(window.location.origin), []);
   const src = useMemo(() => {
     const q = new URLSearchParams();
     if (vertical) q.set("vertical", vertical);
