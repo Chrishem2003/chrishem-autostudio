@@ -10,12 +10,12 @@ create or replace function auth.uid()
 returns uuid
 language sql
 stable
-as $
+as $auth_uid$
   select coalesce(
     nullif(current_setting('request.jwt.claim.sub', true), ''),
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
   )::uuid;
-$;
+$auth_uid$;
 create table if not exists public.automations (
   id uuid primary key,
   user_id uuid,
