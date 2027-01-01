@@ -7,16 +7,16 @@ import { STORAGE_KEY, workflowFromTemplate, type Workflow } from "@/lib/workflow
 export const Route = createFileRoute("/impact")({
   head: () => ({
     meta: [
-      { title: "Impact Dashboard — Hours Saved, Errors Blocked, Revenue Unlocked" },
+      { title: "Impact Estimates — Automation Value Model" },
       {
         name: "description",
         content:
-          "A live ROI ticker for your automations: manual hours saved, errors blocked, revenue unlocked and paper and CO2 avoided.",
+          "Illustrative automation planning estimates. Actual run counts, customer outcomes and revenue attribution are reported separately when verified.",
       },
-      { property: "og:title", content: "Impact Dashboard — Real-Time Automation ROI" },
+      { property: "og:title", content: "Impact Estimates — Automation Value Model" },
       {
         property: "og:description",
-        content: "Prove the value of every workflow with live hours-saved, error-blocked and sustainability metrics.",
+        content: "Explore indicative time and sustainability estimates without confusing projections with measured business outcomes.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
@@ -29,9 +29,9 @@ const CARDS: { key: keyof ImpactMetrics; label: string; suffix?: string; prefix?
   { key: "hoursSaved", label: "Modelled hours saved / month", suffix: " h" },
   { key: "errorsBlocked", label: "Modelled errors avoided" },
   { key: "runsPerMonth", label: "Illustrative monthly run capacity" },
-  { key: "automatedSteps", label: "Automated steps live" },
+  { key: "automatedSteps", label: "Configured workflow steps" },
   { key: "paperSheetsAvoided", label: "Estimated paper sheets avoided" },
-  { key: "kgCo2Avoided", label: "kg CO₂ avoided", suffix: " kg" },
+  { key: "kgCo2Avoided", label: "Estimated kg CO₂ potentially avoided", suffix: " kg" },
 ];
 
 function ImpactPage() {
@@ -99,7 +99,7 @@ function ImpactPage() {
 
         <section className="mt-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="rounded-xl border border-border bg-card/50 p-5">
-            <h2 className="font-display text-lg font-semibold">Per-flow contribution</h2>
+            <h2 className="font-display text-lg font-semibold">Estimated per-flow contribution</h2>
             <ul className="mt-3 space-y-2">
               {workflows.map((w) => {
                 const m = impactOf([w]);
@@ -114,8 +114,7 @@ function ImpactPage() {
                       <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, share)}%` }} />
                     </div>
                     <p className="mono-label mt-1.5">
-                      {w.live ? "Live" : "Paused"} · {w.nodes.length} steps · {m.errorsBlocked.toLocaleString()} errors
-                      blocked
+                      {w.live ? "Live" : "Paused"} · {w.nodes.length} steps · {m.errorsBlocked.toLocaleString()} modelled errors avoided
                     </p>
                   </li>
                 );
