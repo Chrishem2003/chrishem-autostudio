@@ -48,7 +48,8 @@ describe("candidatesFor", () => {
     const candidates = candidatesFor("do something unusual with a custom system");
     expect(candidates.find((candidate) => candidate.kind === "trigger")?.id).toBe("trigger.manual");
   });
-\n  test("does not draft unsupported event triggers as live-ready", () => {
+
+  test("does not draft unsupported event triggers as live-ready", () => {
     const plan = planFromIntent("when a Notion page changes, create a task and send an email");
     expect(plan.steps.some((step) => ["trigger.notion", "trigger.email", "trigger.webhook"].includes(step.defId))).toBe(false);
     expect(plan.notes.some((note) => note.includes("event-based trigger is not yet available"))).toBe(true);
