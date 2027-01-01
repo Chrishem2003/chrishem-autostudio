@@ -1,4 +1,4 @@
-import { requiredTools, AUTH_LABEL, type Connection } from "@/lib/connections";
+import { requiredTools, AUTH_LABEL } from "@/lib/connections";
 import type { Workflow } from "@/lib/workflow";
 import { cn } from "@/lib/utils";
 import { GmailConnect } from "./GmailConnect";
