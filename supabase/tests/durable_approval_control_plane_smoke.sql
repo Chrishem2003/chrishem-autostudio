@@ -96,21 +96,26 @@ begin
   end if;
 end $$;
 
--- A second decision is rejected by the immutable state-transition trigger.
+-- A second decision cannot change the already-final decision. RLS filters the
+-- row out and the persisted status remains approved.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+update public.execution_approval_requests
+   set status = 'rejected', decision_reason = 'Second decision'
+ where id = '40000000-0000-4000-8000-000000000001';
+reset role;
+
 do $$
 begin
-  begin
-    update public.execution_approval_requests
-       set status = 'rejected', decision_reason = 'Second decision'
-     where id = '40000000-0000-4000-8000-000000000001';
-    raise exception 'A second decision unexpectedly succeeded';
-  exception when raise_exception then
-    if sqlerrm = 'A second decision unexpectedly succeeded' then raise; end if;
-  end;
+  if (select status from public.execution_approval_requests
+      where id = '40000000-0000-4000-8000-000000000001') <> 'approved' then
+    raise exception 'A second decision changed a final approval';
+  end if;
+  if (select count(*) from public.execution_approval_events
+      where approval_request_id = '40000000-0000-4000-8000-000000000001') <> 2 then
+    raise exception 'A second decision unexpectedly created another audit event';
+  end if;
 end $$;
-reset role;
 
 -- Rejection without a reason is refused.
 insert into public.execution_approval_requests (
