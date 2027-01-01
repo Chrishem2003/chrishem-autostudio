@@ -134,7 +134,7 @@ export const saveAutomation = createServerFn({ method: "POST" })
         await assertWorkflowCanGoLive(data.flow, context.userId);
       }
       version = existing.version + 1;
-      const { error } = await context.supabase
+      const { data: updated, error } = await context.supabase
         .from("automations")
         .update({
           name: data.flow.name,
@@ -145,8 +145,12 @@ export const saveAutomation = createServerFn({ method: "POST" })
           flow_json: flow,
         })
         .eq("id", automationId)
-        .eq("user_id", context.userId);
+        .eq("user_id", context.userId)
+        .eq("version", existing.version)
+        .select("id")
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (!updated) throw new Error("This workflow changed while it was being saved. Refresh and try again.");
     } else {
       if (data.status === "live") await assertWorkflowCanGoLive(data.flow, context.userId);
       const { data: created, error } = await context.supabase
@@ -279,22 +283,18 @@ export const restoreVersion = createServerFn({ method: "POST" })
       await assertWorkflowCanGoLive(parsed.data, context.userId);
     }
 
-    const { data: current, error: curErr } = await context.supabase
-      .from("automations")
-      .select("version")
-      .eq("id", data.automationId)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (curErr) throw new Error(curErr.message);
-    if (!current) throw new Error("Automation not found.");
-    const nextVersion = current.version + 1;
-
-    const { error: upErr } = await context.supabase
+    const nextVersion = ownedAutomation.version + 1;
+    const { data: restored, error: upErr } = await context.supabase
       .from("automations")
       .update({ flow_json: snapshot.flow_json, version: nextVersion })
       .eq("id", data.automationId)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .eq("version", ownedAutomation.version)
+      .eq("status", ownedAutomation.status)
+      .select("id")
+      .maybeSingle();
     if (upErr) throw new Error(upErr.message);
+    if (!restored) throw new Error("The workflow changed while its saved version was being restored. Refresh and try again.");
 
     const { error: insErr } = await context.supabase.from("automation_versions").insert({
       automation_id: data.automationId,
