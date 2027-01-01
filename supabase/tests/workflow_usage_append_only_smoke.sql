@@ -4,7 +4,7 @@
 do $$
 declare
   trigger_enabled boolean;
-  trigger_definition text;
+  trigger_covers_update_delete boolean;
   function_security_definer boolean;
   function_search_path text;
   update_rejected boolean := false;
@@ -14,8 +14,8 @@ declare
   test_run uuid := '00000000-0000-4000-8000-000000000033';
 begin
   select t.tgenabled <> 'D',
-         pg_get_triggerdef(t.oid)
-    into trigger_enabled, trigger_definition
+         (t.tgtype & 2) = 2 and (t.tgtype & 16) = 16 and (t.tgtype & 8) = 8
+    into trigger_enabled, trigger_covers_update_delete
   from pg_trigger t
   join pg_class c on c.oid = t.tgrelid
   join pg_namespace n on n.oid = c.relnamespace
@@ -27,7 +27,7 @@ begin
   if trigger_enabled is distinct from true then
     raise exception 'append-only trigger is missing or disabled';
   end if;
-  if trigger_definition not ilike '%BEFORE UPDATE OR DELETE%' then
+  if trigger_covers_update_delete is distinct from true then
     raise exception 'append-only trigger does not cover UPDATE and DELETE';
   end if;
 
