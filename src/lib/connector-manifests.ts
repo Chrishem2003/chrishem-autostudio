@@ -64,7 +64,9 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       requiredConfig: ["to"],
       optionalConfig: ["subject", "body"],
       sideEffect: "external-message",
-      idempotency: "provider-managed",
+      // Gmail's messages.send endpoint does not expose a documented
+      // idempotency-key contract. A timeout can mean the message was accepted.
+      idempotency: "not-guaranteed",
       timeoutSeconds: 30,
       output: { fields: ["accepted", "providerMessageId"], description: "Provider acceptance result and optional provider message ID; does not guarantee recipient delivery." },
     }],
@@ -76,7 +78,7 @@ export const CONNECTOR_MANIFESTS: readonly ConnectorManifest[] = [
       "The verification is younger than 30 days",
       "The Gmail send scope is present",
     ],
-    retryPolicy: "provider-contract",
+    retryPolicy: "never-without-idempotency",
     truthLabel: "Test email required",
     notes: "Send-only OAuth scope. A successful OAuth handshake alone is not verification.",
   },
