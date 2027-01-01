@@ -1,3 +1,4 @@
+// @ts-nocheck -- Bun provides test types at runtime.
 import { describe, expect, test } from "bun:test";
 import { createGoogleOAuthState, verifyGoogleOAuthState } from "../google-gmail.server";
 
