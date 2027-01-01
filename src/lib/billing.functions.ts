@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { AUTOMATION_PLANS, type AutomationPlanCode, type BillingCycleStatus } from "@/lib/automation-billing";
+import { resolvePaddlePortalUrl } from "@/lib/paddle-portal";
 
 interface BillingAccountRow {
   plan_code: AutomationPlanCode;
@@ -116,4 +117,76 @@ export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
         durationMs: row.duration_ms,
       })),
     };
+  });
+
+
+/**
+ * Creates a short-lived, authenticated Paddle customer portal session.
+ * The provider customer mapping is read from the signed-in user's own
+ * subscription mirror; no customer-supplied provider IDs are accepted.
+ *
+ * This rollout is intentionally sandbox-only until a separately approved
+ * production billing launch.
+ */
+export const createPaddleCustomerPortalSession = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ url: string }> => {
+    const db = context.supabase as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          eq: (column: string, value: string) {
+            eq: (column: string, value: string): {
+              order: (column: string, options: { ascending: boolean }) => {
+                limit: (count: number) => {
+                  maybeSingle: () => Promise<{
+                    data: { provider_customer_id: string | null; provider_subscription_id: string } | null;
+                    error: { message: string } | null;
+                  }>;
+                };
+              };
+            };
+          };
+        };
+      };
+    };
+    const { data: subscription, error } = await db
+      .from("automation_provider_subscriptions")
+      .select("provider_customer_id, provider_subscription_id")
+      .eq("user_id", context.userId)
+      .eq("provider", "paddle")
+      .order("updated_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (error) throw new Error("Your billing profile could not be loaded.");
+    if (!subscription?.provider_customer_id) {
+      throw new Error("No verified Paddle customer profile is linked to this account yet.");
+    }
+
+    const apiKey = process.env["PADDLE_API_KEY"];
+    if (!apiKey || !apiKey.startsWith("pdl_sdbx_apikey_")) {
+      throw new Error("Paddle customer self-service is not enabled in the staging environment.");
+    }
+
+    const response = await fetch(
+      `https://sandbox-api.paddle.com/customers/${encodeURIComponent(subscription.provider_customer_id)}/portal-sessions`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+          Accept: "application/json",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ subscription_ids: [subscription.provider_subscription_id] }),
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+    if (!response.ok) {
+      throw new Error(response.status >= 500 || response.status === 429
+        ? "Paddle is temporarily unavailable. Please try again."
+        : "Paddle could not create a customer portal session.");
+    }
+
+    const payload: unknown = await response.json();
+    return { url: resolvePaddlePortalUrl(payload) };
   });
