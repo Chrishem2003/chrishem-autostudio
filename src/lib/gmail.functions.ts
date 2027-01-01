@@ -3,6 +3,8 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertDirectProviderExecutionDisabled } from "@/lib/direct-execution-policy";
+import { getConnectorManifest } from "@/lib/connector-manifests";
+import { assessConnectorHealth } from "@/lib/connector-runtime";
 
 const CONNECTOR = "google_mail";
 
@@ -46,7 +48,21 @@ export const getGmailStatus = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { getConnectionForUser } = await import("./app-user-connections.server");
     const connection = await getConnectionForUser(context.userId, CONNECTOR);
-    return { connected: !!connection, email: connection?.email ?? null, verifiedAt: connection?.verifiedAt ?? null };
+    const manifest = getConnectorManifest(CONNECTOR);
+    const health = manifest
+      ? assessConnectorHealth(manifest, connection ? { connected: true, verifiedAt: connection.verifiedAt, accountLabel: connection.email } : null)
+      : null;
+    return {
+      connected: !!connection,
+      email: connection?.email ?? null,
+      verifiedAt: connection?.verifiedAt ?? null,
+      health: health ? {
+        status: health.status,
+        canExecute: health.canExecute,
+        label: health.label,
+        detail: health.detail,
+      } : null,
+    };
   });
 
 export const verifyGmailSendPermission = createServerFn({ method: "POST" })
