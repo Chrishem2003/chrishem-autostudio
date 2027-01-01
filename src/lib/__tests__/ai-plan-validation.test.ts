@@ -1,0 +1,49 @@
+import { describe, expect, test } from "bun:test";
+import { validateAIPlan, type AIPlanCandidate } from "../ai-plan-validation";
+
+const candidates: AIPlanCandidate[] = [
+  { id: "trigger.webhook", kind: "trigger" },
+  { id: "logic.filter", kind: "logic" },
+  { id: "ai.classify", kind: "ai" },
+  { id: "action.gmail", kind: "action" },
+  { id: "output.report", kind: "output" },
+];
+const response = (defIds: unknown, rationale: unknown = "A concise plan.") => JSON.stringify({ defIds, rationale });
+
+describe("validateAIPlan", () => {
+  test("accepts a valid catalogue-backed plan", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "action.gmail"]), candidates)).toEqual({
+      defIds: ["trigger.webhook", "logic.filter", "action.gmail"], rationale: "A concise plan.",
+    });
+  });
+  test("accepts a JSON object surrounded by model formatting", () => {
+    expect(validateAIPlan("prefix " + response(["trigger.webhook", "ai.classify", "output.report"]) + " suffix", candidates)?.defIds)
+      .toEqual(["trigger.webhook", "ai.classify", "output.report"]);
+  });
+  test("rejects malformed JSON and missing objects", () => {
+    expect(validateAIPlan("not json", candidates)).toBeNull();
+    expect(validateAIPlan('{"defIds":[}', candidates)).toBeNull();
+  });
+  test("rejects ids not present in the supplied catalogue", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "action.unknown"]), candidates)).toBeNull();
+  });
+  test("rejects duplicate ids", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "logic.filter"]), candidates)).toBeNull();
+  });
+  test("requires exactly one trigger and requires it first", () => {
+    expect(validateAIPlan(response(["logic.filter", "trigger.webhook", "action.gmail"]), candidates)).toBeNull();
+    expect(validateAIPlan(response(["trigger.webhook", "trigger.webhook", "action.gmail"]), candidates)).toBeNull();
+  });
+  test("requires between three and eight steps", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "action.gmail"]), candidates)).toBeNull();
+    expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "ai.classify", "action.gmail", "output.report", "logic.filter", "ai.classify", "output.report", "action.gmail"]), candidates)).toBeNull();
+  });
+  test("bounds and trims the rationale", () => {
+    const result = validateAIPlan(response(["trigger.webhook", "logic.filter", "action.gmail"], "  " + "x".repeat(400) + "  "), candidates);
+    expect(result?.rationale).toHaveLength(280);
+    expect(result?.rationale.startsWith("x")).toBe(true);
+  });
+  test("rejects ambiguous duplicate candidate identifiers", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "action.gmail"]), [...candidates, { id: "logic.filter", kind: "action" }])).toBeNull();
+  });
+});
