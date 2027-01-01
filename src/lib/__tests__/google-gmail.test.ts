@@ -40,6 +40,6 @@ describe("Gmail send-permission verification message", () => {
 
   test("rejects invalid account addresses before creating a provider request", () => {
     expect(() => buildGoogleGmailVerificationRaw("not-an-email")).toThrow();
-    expect(() => buildGoogleGmailVerificationRaw("owner@example.com\\r\\nBcc: attacker@example.com")).toThrow();
+    expect(() => buildGoogleGmailVerificationRaw("owner@example.com\r\nBcc: attacker@example.com")).toThrow();
   });
 });
