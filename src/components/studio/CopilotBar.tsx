@@ -5,7 +5,7 @@ import { composeFlow } from "@/lib/copilot.functions";
 import { candidatesFor, nextPlanClarification, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
 import { NODES } from "@/lib/automation-catalog";
 import { assessWorkflowPreflight } from "@/lib/workflow-preflight";
-import { assessWorkflowGovernance } from "@/lib/workflow-governance";
+import { assessWorkflowGovernance, insertRecommendedApprovalSteps } from "@/lib/workflow-governance";
 import { KIND_STYLE } from "./kind-styles";
 import { cn } from "@/lib/utils";
 
@@ -169,6 +169,18 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                 <span className="text-[10px] text-muted-foreground">{governance.externalActions} external action(s) · ~{governance.estimatedCredits} estimated credit(s)</span>
               </div>
               <p className="mt-1 text-[10px] text-muted-foreground">Credits are a planning estimate, not a price quote. Final charges are based on successfully completed billable actions.</p>
+              {governance.findings.some((finding) => finding.code === "approval_gate_missing") ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPlan({ ...plan, steps: insertRecommendedApprovalSteps(plan.steps) })}
+                    className="rounded-md border border-primary/50 bg-primary/10 px-2.5 py-1.5 text-[11px] font-semibold text-primary transition-colors hover:bg-primary/15"
+                  >
+                    Insert recommended approval step
+                  </button>
+                  <span className="text-[10px] text-muted-foreground">Edits this draft only; review and configure the approval step before activation.</span>
+                </div>
+              ) : null}
               {governance.findings.length ? (
                 <ul className="mt-2 space-y-2">
                   {governance.findings.map((finding, index) => (
