@@ -155,9 +155,14 @@ begin
      or v_event.lease_expires_at <= now() then return false; end if;
 
   v_facts := v_event.normalized_data -> 'adjustment';
-  if v_facts ->> 'id' is distinct from p_adjustment_id
+  if v_event.event_type not in ('adjustment.created', 'adjustment.updated')
+     or v_facts ->> 'id' is distinct from p_adjustment_id
      or v_facts ->> 'transactionId' is distinct from p_transaction_id
      or v_facts ->> 'customerId' is distinct from p_customer_id
+     or v_facts ->> 'action' is distinct from p_action
+     or v_facts ->> 'status' is distinct from p_status
+     or v_facts ->> 'amountMinor' is distinct from p_amount_minor::text
+     or v_facts ->> 'currency' is distinct from p_currency
      or coalesce(v_facts ->> 'subscriptionId','') <> coalesce(p_subscription_id,'') then
     raise exception 'Authoritative adjustment does not match authenticated webhook facts' using errcode = '22023';
   end if;
@@ -254,12 +259,6 @@ begin
   select * into v_account from public.automation_billing_accounts
    where user_id = p_user_id for update;
   if not found then raise exception 'Billing account not found' using errcode = 'P0002'; end if;
-  if v_account.billing_risk_state <> 'clear' then
-    raise exception 'Billing account requires financial review before new automation runs' using errcode = '42501';
-  end if;
-  if v_account.subscription_status not in ('trialing','active') or v_account.period_ends_at <= now() then
-    raise exception 'Subscription is not entitled to run automations' using errcode = '42501';
-  end if;
   select * into v_reservation from public.automation_credit_reservations
    where user_id = p_user_id and idempotency_key = p_idempotency_key;
   if found then
@@ -267,6 +266,12 @@ begin
       raise exception 'Idempotency key was already used with a different credit amount' using errcode = '22023';
     end if;
     return v_reservation.id;
+  end if;
+  if v_account.billing_risk_state <> 'clear' then
+    raise exception 'Billing account requires financial review before new automation runs' using errcode = '42501';
+  end if;
+  if v_account.subscription_status not in ('trialing','active') or v_account.period_ends_at <= now() then
+    raise exception 'Subscription is not entitled to run automations' using errcode = '42501';
   end if;
   if v_account.available_credits < p_credits then
     raise exception 'Insufficient automation credits' using errcode = 'P0001';
