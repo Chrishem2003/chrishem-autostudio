@@ -23,6 +23,12 @@ export function validateAIPlan(responseText: string, candidates: readonly AIPlan
   if (new Set(defIds).size !== defIds.length) return null;
   const triggerCount = defIds.filter((id) => candidateById.get(id)?.kind === "trigger").length;
   if (triggerCount !== 1 || candidateById.get(defIds[0]!)?.kind !== "trigger") return null;
+  // A trigger plus reasoning-only steps is not a complete automation. Require a real action or user-visible outcome.
+  const hasOutcome = defIds.some((id) => {
+    const kind = candidateById.get(id)?.kind;
+    return kind === "action" || kind === "output";
+  });
+  if (!hasOutcome) return null;
   const rationale = typeof record["rationale"] === "string" ? record["rationale"].trim().slice(0, 280) : "";
   return { defIds, rationale };
 }
