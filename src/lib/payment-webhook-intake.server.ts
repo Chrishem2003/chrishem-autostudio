@@ -56,6 +56,18 @@ function normalizeAllowedFacts(provider: Provider, rawBody: string): {
         customerId: cleanText(data["customer_id"], 200),
         subscriptionId: cleanText(data["subscription_id"] ?? subscription["id"], 200),
       };
+    } else if (normalized.eventType.startsWith("adjustment.")) {
+      const totals = asRecord(data["totals"]);
+      facts["adjustment"] = {
+        id: cleanText(data["id"], 200),
+        action: cleanText(data["action"], 40),
+        status: cleanText(data["status"], 40),
+        transactionId: cleanText(data["transaction_id"], 200),
+        subscriptionId: cleanText(data["subscription_id"], 200),
+        customerId: cleanText(data["customer_id"], 200),
+        amountMinor: cleanText(totals["total"], 32),
+        currency: cleanText(data["currency_code"] ?? totals["currency_code"], 3),
+      };
     } else if (normalized.eventType.startsWith("subscription.")) {
       const scheduledChange = asRecord(data["scheduled_change"]);
       const billingPeriod = asRecord(data["current_billing_period"]);
