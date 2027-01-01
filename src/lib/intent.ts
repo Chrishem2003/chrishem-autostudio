@@ -43,6 +43,9 @@ function scoreDef(def: NodeDef, words: string[]): number {
 /** Keep the AI planner honest: catalog-only app actions are not offered as executable choices. */
 function plannerNodes(): NodeDef[] {
   return Object.values(NODES).filter((def) => {
+    if (def.kind === "trigger") {
+      return def.id === "trigger.manual" || def.id === "trigger.schedule";
+    }
     const external = def.kind === "action" || def.id.startsWith("app.") || def.id.startsWith("apptrigger.");
     return !external || Boolean(getConnectorActionForNode(def.id, def.tool));
   });
@@ -52,8 +55,6 @@ const KIND_SEQUENCE: NodeKind[] = ["trigger", "logic", "ai", "action", "output"]
 
 const HINTS: Array<{ test: RegExp; defId: string; reason: string }> = [
   { test: /\bschedule|every (day|hour|week|morning)|daily|nightly|cron\b/, defId: "trigger.schedule", reason: "Recurring wording implies a schedule trigger." },
-  { test: /\bform|submit|inbound|webhook|api call\b/, defId: "trigger.webhook", reason: "Inbound event implies a webhook trigger." },
-  { test: /\bemail (arrives|received)|inbox\b/, defId: "trigger.email", reason: "Mailbox wording implies an inbound email trigger." },
   { test: /\bonly if|if |when .* is|qualif|threshold|above|below\b/, defId: "logic.filter", reason: "Conditional wording adds a filter gate." },
   { test: /\bclassif|categor|route|triage\b/, defId: "ai.classify", reason: "Routing wording adds AI classification." },
   { test: /\bextract|parse|pull fields|read the\b/, defId: "ai.extract", reason: "Field extraction wording adds an AI extractor." },
@@ -81,6 +82,9 @@ export function planFromIntent(intent: string, vertical?: string): Plan {
   };
 
   for (const h of HINTS) if (h.test.test(intent.toLowerCase())) add(h.defId, h.reason);
+  if (/\b(webhook|inbound|email arrives|email received|inbox|notion page|database row)\b/i.test(intent)) {
+    notes.push("The requested event-based trigger is not yet available for live execution. This draft uses a supported manual or schedule trigger until that connector has a reviewed live trigger adapter.");
+  }
 
   const ranked = plannerNodes()
     .map((def) => ({ def, score: scoreDef(def, words) }))
@@ -92,7 +96,7 @@ export function planFromIntent(intent: string, vertical?: string): Plan {
 
   if (!chosen.some((s) => NODES[s.defId]?.kind === "trigger")) {
     const t = byKind("trigger", 1)[0];
-    add(t ? t.def.id : "trigger.webhook", t ? `"${t.def.tool}" matched your wording.` : "Default inbound trigger.");
+    add(t ? t.def.id : "trigger.manual", t ? `"${t.def.tool}" matched your wording.` : "Default supported manual trigger.");
   }
   for (const r of byKind("ai", 2)) add(r.def.id, `AI step matching "${r.def.tool}".`);
   for (const r of byKind("action", 4)) add(r.def.id, `Detected the ${r.def.tool} tool in your request.`);
