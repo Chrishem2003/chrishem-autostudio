@@ -35,6 +35,18 @@ describe("validateAIPlan", () => {
     expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "action.unknown"]), candidates)).toBeNull();
   });
 
+  test("rejects plans that contain only triggers and reasoning steps", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "ai.classify"]), candidates)).toBeNull();
+  });
+
+  test("accepts an output step as a complete user-visible outcome", () => {
+    expect(validateAIPlan(response(["trigger.webhook", "ai.classify", "output.report"]), candidates)?.defIds).toEqual([
+      "trigger.webhook",
+      "ai.classify",
+      "output.report",
+    ]);
+  });
+
   test("rejects duplicate ids", () => {
     expect(validateAIPlan(response(["trigger.webhook", "logic.filter", "logic.filter"]), candidates)).toBeNull();
   });
