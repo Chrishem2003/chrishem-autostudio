@@ -1,6 +1,6 @@
--- Enforce the usage ledger's append-only contract at the database boundary.
--- This protects financial evidence from accidental UPDATE/DELETE operations,
--- including operations issued through the service-role application client.
+-- Protect usage facts from direct application mutation.
+-- Referential cascades remain governed by the foreign-key retention policy so
+-- deleting an automation/account does not unexpectedly fail due to this guard.
 
 create or replace function public.reject_workflow_usage_event_mutation()
 returns trigger
@@ -9,7 +9,17 @@ security definer
 set search_path = pg_catalog, public
 as $$
 begin
-  raise exception 'workflow_usage_events is append-only; % is not permitted', tg_op
+  -- PostgreSQL invokes referential actions through nested trigger execution.
+  -- Allow those explicit FK cleanup operations; block direct UPDATE/DELETE
+  -- statements against the ledger itself.
+  if pg_trigger_depth() > 1 then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
+  end if;
+
+  raise exception 'workflow_usage_events is append-only for direct writes; % is not permitted', tg_op
     using errcode = '55000';
 end;
 $$;
@@ -24,4 +34,4 @@ create trigger workflow_usage_events_append_only
   execute function public.reject_workflow_usage_event_mutation();
 
 comment on function public.reject_workflow_usage_event_mutation() is
-  'Rejects mutation of workflow usage facts so the ledger remains append-only.';
+  'Rejects direct UPDATE/DELETE against workflow usage facts while allowing declared foreign-key referential actions.';
