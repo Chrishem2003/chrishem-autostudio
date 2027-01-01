@@ -3,6 +3,7 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { classifyExecutionOutcome } from "@/lib/execution-outcome";
 import { sanitizeExecutionError } from "@/lib/execution-error-sanitizer";
+import { sendFailureAlert } from "@/lib/run-alerts.server";
 import { sanitizeRunOutput } from "@/lib/run-output-sanitizer";
 import { executeFlowSteps } from "@/lib/execute-flow-steps.server";
 import { createSupabaseExecutionJobDependencies } from "@/lib/execution-job-queue.server";
@@ -138,6 +139,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             nodes: plan.nodes,
             edges: plan.edges,
             flowName: workflow.name || automation.name,
+            triggerData: job.payload,
             userId: automation.user_id,
             mode: "live",
             startedAtMs: started,
@@ -229,6 +231,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           }
 
           if (finalization.status === "failed") {
+            await sendFailureAlert(automation.id, automation.user_id, workflow.name || automation.name, finalization.errorSummary);
             const outcomes = execution.steps.map((step) => classifyExecutionOutcome(step.status, step.detail));
             const sideEffectCertainty = outcomes.includes("uncertain")
               ? "uncertain" as const

@@ -1,4 +1,6 @@
 import { NODES } from "@/lib/automation-catalog";
+import { isEventTrigger } from "@/lib/event-trigger";
+import { WebhookLink } from "./WebhookLink";
 import type { Workflow, WorkflowNode } from "@/lib/workflow";
 import { KIND_STYLE } from "./kind-styles";
 import { cn } from "@/lib/utils";
@@ -47,6 +49,10 @@ export function Inspector({ workflow, node, onRename, onConfig, onDisconnect, on
       </div>
 
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4">
+        {isEventTrigger(node.defId) ? (
+          <WebhookLink key={node.id} automationId={workflow.cloudId}
+            onNewKey={() => onConfig(node.id, "key", crypto.randomUUID())} />
+        ) : null}
         {def.fields.map((f) => (
           <div key={f.key}>
             <label className="mono-label" htmlFor={`${node.id}-${f.key}`}>

@@ -11,7 +11,8 @@ select cron.schedule('autostudio-enqueue', '* * * * *', $$
       (select decrypted_secret from vault.decrypted_secrets where name = 'autostudio_cron_secret')))
 $$);
 
-select cron.schedule('autostudio-worker', '* * * * *', $$
+-- Each call processes at most one queued run, so call often: every 5 seconds is up to 12 a minute.
+select cron.schedule('autostudio-worker', '5 seconds', $$
   select net.http_post(
     url := 'https://YOUR-DOMAIN/api/public/cron/run-execution-job',
     headers := jsonb_build_object('Authorization', 'Bearer ' ||

@@ -26,6 +26,7 @@ import { Route as OauthGmailReturnRouteImport } from './routes/oauth/gmail/retur
 import { Route as ApiPublicBillingPaddleRouteImport } from './routes/api/public/billing/paddle'
 import { Route as ApiPublicCronRunExecutionJobRouteImport } from './routes/api/public/cron/run-execution-job'
 import { Route as ApiPublicCronRunScheduledRouteImport } from './routes/api/public/cron/run-scheduled'
+import { Route as ApiPublicHooksAutomationIdTokenRouteImport } from './routes/api/public/hooks/$automationId.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -113,6 +114,12 @@ const ApiPublicCronRunScheduledRoute =
     path: '/api/public/cron/run-scheduled',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicHooksAutomationIdTokenRoute =
+  ApiPublicHooksAutomationIdTokenRouteImport.update({
+    id: '/api/public/hooks/$automationId/$token',
+    path: '/api/public/hooks/$automationId/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -131,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/api/public/billing/paddle': typeof ApiPublicBillingPaddleRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
+  '/api/public/hooks/$automationId/$token': typeof ApiPublicHooksAutomationIdTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -149,6 +157,7 @@ export interface FileRoutesByTo {
   '/api/public/billing/paddle': typeof ApiPublicBillingPaddleRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
+  '/api/public/hooks/$automationId/$token': typeof ApiPublicHooksAutomationIdTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -169,6 +178,7 @@ export interface FileRoutesById {
   '/api/public/billing/paddle': typeof ApiPublicBillingPaddleRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
+  '/api/public/hooks/$automationId/$token': typeof ApiPublicHooksAutomationIdTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -189,6 +199,7 @@ export interface FileRouteTypes {
     | '/api/public/billing/paddle'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
+    | '/api/public/hooks/$automationId/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -207,6 +218,7 @@ export interface FileRouteTypes {
     | '/api/public/billing/paddle'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
+    | '/api/public/hooks/$automationId/$token'
   id:
     | '__root__'
     | '/'
@@ -226,6 +238,7 @@ export interface FileRouteTypes {
     | '/api/public/billing/paddle'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
+    | '/api/public/hooks/$automationId/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -244,6 +257,7 @@ export interface RootRouteChildren {
   ApiPublicBillingPaddleRoute: typeof ApiPublicBillingPaddleRoute
   ApiPublicCronRunExecutionJobRoute: typeof ApiPublicCronRunExecutionJobRoute
   ApiPublicCronRunScheduledRoute: typeof ApiPublicCronRunScheduledRoute
+  ApiPublicHooksAutomationIdTokenRoute: typeof ApiPublicHooksAutomationIdTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -367,6 +381,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronRunScheduledRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/hooks/$automationId/$token': {
+      id: '/api/public/hooks/$automationId/$token'
+      path: '/api/public/hooks/$automationId/$token'
+      fullPath: '/api/public/hooks/$automationId/$token'
+      preLoaderRoute: typeof ApiPublicHooksAutomationIdTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -399,6 +420,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBillingPaddleRoute: ApiPublicBillingPaddleRoute,
   ApiPublicCronRunExecutionJobRoute: ApiPublicCronRunExecutionJobRoute,
   ApiPublicCronRunScheduledRoute: ApiPublicCronRunScheduledRoute,
+  ApiPublicHooksAutomationIdTokenRoute: ApiPublicHooksAutomationIdTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

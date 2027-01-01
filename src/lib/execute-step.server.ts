@@ -7,6 +7,7 @@ import { NODES } from "@/lib/automation-catalog";
 import { mapFields } from "@/lib/field-mapping";
 import { evaluateFilterCondition, validateFilterCondition } from "@/lib/logic-filter";
 import { getConnectorManifestForNode, validateConnectorActionConfig } from "@/lib/connector-manifests";
+import { isEventTrigger } from "@/lib/event-trigger";
 import { aiStepConfigError, isAiStep } from "@/lib/ai-steps";
 import { runAiStep } from "@/lib/ai-steps.server";
 import { isAiStepsEnabled } from "@/lib/runtime-feature-gates";
@@ -28,7 +29,7 @@ export type ExecutedStep = {
 
 export function liveCapabilityError(node: WorkflowNode): string | null {
   const tool = NODES[node.defId]?.tool;
-  if (node.defId === "trigger.schedule" || node.defId === "trigger.manual") return null;
+  if (node.defId === "trigger.schedule" || node.defId === "trigger.manual" || isEventTrigger(node.defId)) return null;
   if (isAiStep(node.defId)) {
     if (!isAiStepsEnabled()) return "Live AI steps are switched off on this deployment. Keep this flow in Preview until an operator enables them.";
     return aiStepConfigError(node.defId, node.config);
@@ -127,6 +128,7 @@ export async function executeStep(args: {
 
   const definition = NODES[node.defId];
   if (node.defId === "trigger.schedule") return result("success", "Scheduled trigger accepted; execution started.", 0);
+  if (isEventTrigger(node.defId)) return result("success", "Incoming data accepted; execution started.", 0);
   if (node.defId === "trigger.manual") return result("success", "Manual trigger accepted; execution started.", 0);
   if (definition?.kind === "trigger") return result("failed", `Trigger "${node.name}" has no live trigger adapter yet.`, 0);
 

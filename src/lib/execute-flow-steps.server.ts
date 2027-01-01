@@ -2,6 +2,7 @@ import { executeStepSafely } from "@/lib/execute-step-safely.server";
 import { classifyExecutionOutcome } from "@/lib/execution-outcome";
 import { executeStep, type ExecutionMode, type ExecutedStep } from "@/lib/execute-step.server";
 import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow";
+import { isEventTrigger, triggerFields } from "@/lib/event-trigger";
 import { bindConditionTokens } from "@/lib/condition-binding";
 import { resolveStepConfig, type SafeStepOutput } from "@/lib/runtime-data-mapping";
 import { guaranteedSteps, validateStepMappings } from "@/lib/validate-step-mappings";
@@ -19,6 +20,8 @@ export interface ExecuteFlowStepsInput {
   startedAtMs: number;
   maxRuntimeMs: number;
   execute?: typeof executeStep;
+  /** Data posted to the flow's incoming link, if that is what started it. */
+  triggerData?: unknown;
   persistIntent: (node: WorkflowNode, index: number) => Promise<StepIntent | null>;
   persistOutcome: (intentId: string, step: ExecutedStep, outcomeState: ReturnType<typeof classifyExecutionOutcome>) => Promise<boolean>;
   onUnexpectedError?: (node: WorkflowNode, error: unknown) => void;
@@ -117,6 +120,7 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
       }
     }
 
+    if (step.status === "success" && isEventTrigger(node.defId)) step = { ...step, outputs: triggerFields(input.triggerData) };
     step = sanitizeStepOutputs(node, step);
     const outcomeState = classifyExecutionOutcome(step.status, step.detail);
     let persisted = false;

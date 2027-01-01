@@ -2,6 +2,7 @@ import { NODES } from "@/lib/automation-catalog";
 import { getConnectorActionForNode } from "@/lib/connector-manifests";
 import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow";
 import { AI_OUTPUT_FIELDS, isAiStep } from "@/lib/ai-steps";
+import { isEventTrigger } from "@/lib/event-trigger";
 import { mapFields } from "@/lib/field-mapping";
 
 const TOKEN = /\{\{steps\.([A-Za-z0-9_-]+)\.([A-Za-z][A-Za-z0-9_]*)\}\}/g;
@@ -86,7 +87,8 @@ export function validateStepMappings(
           : source.defId === "logic.filter" || source.defId === "logic.branch" ? ["passed"]
           : isAiStep(source.defId) ? AI_OUTPUT_FIELDS[source.defId]
           : sourceAction?.output.fields;
-        if (!declaredOutputs?.includes(field)) {
+        // Posted field names are only known at run time; a missing one fails that step safely.
+        if (!isEventTrigger(source.defId) && !declaredOutputs?.includes(field)) {
           invalidReference = `steps.${sourceId}.${field} is not a declared output`;
           return "";
         }

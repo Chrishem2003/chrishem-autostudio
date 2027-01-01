@@ -1,6 +1,7 @@
 /** Pure: the model's proposed workflow, checked against the step catalog. */
 import { AI_OUTPUT_FIELDS, isAiStep } from "./ai-steps";
 import { NODES } from "./automation-catalog";
+import { isEventTrigger } from "./event-trigger";
 
 export type AiStep = { defId: string; config: Record<string, string>; after?: number; branch?: "yes" | "no" };
 export type AiPlan = { steps: AiStep[]; questions: string[]; rationale: string };
@@ -14,7 +15,8 @@ export function builderPrompt(intent: string, vertical: string, ids: string[]): 
   const catalog = ids.map((id) => {
     const def = NODES[id]!;
     const fields = def.fields.map((f) => (f.options ? `${f.key}(${f.options.join("/")})` : f.key)).join(", ");
-    const output = isAiStep(id) ? ` | output: ${AI_OUTPUT_FIELDS[id].join(", ")}` : "";
+    const output = isAiStep(id) ? ` | output: ${AI_OUTPUT_FIELDS[id].join(", ")}`
+      : isEventTrigger(id) ? " | output: the posted field names, e.g. name, email, message" : "";
     return `${id} | ${def.kind} | ${def.tool} | ${def.summary} | settings: ${fields || "none"}${output}`;
   });
   return [

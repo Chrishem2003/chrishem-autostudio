@@ -29,4 +29,6 @@ Passing CI is not acceptance, and nothing here authorises a merge or a productio
 - [ ] AI: credits go down by use; at zero credits no provider call happens; a failed request is refunded.
 - [x] Plan limits stop the 101st free live run and the 3rd free live automation. 2027-01-01: rolled-back SQL test.
 - [ ] Everything in [durable-queue-staging-runbook.md](durable-queue-staging-runbook.md).
+- [ ] A website form post to a live flow's incoming link runs it once with the posted fields; a replaced link returns 404.
+- [ ] A deliberately failing unattended run sends one alert email (only if Resend is set up).
 - [ ] Five real automations run for seven days; every failure is visible to the user and none sends twice.

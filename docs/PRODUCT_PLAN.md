@@ -10,7 +10,7 @@ price it can predict. No plan guarantees customers or income. The steps below ar
 
 | Works (once live execution is switched on) | Not built yet |
 |---|---|
-| Schedule and manual start | Starting a flow from an incoming webhook, form or new email |
+| Schedule, manual start, incoming webhook and website form | Starting a flow from a new email |
 | Filter, Yes/No branch, field mapping | Delay, loop, approval |
 | HTTP request and outgoing webhook | WhatsApp, SMS, mobile money |
 | Messages to Slack, Teams, Discord and similar incoming webhooks | Real connections for most apps in the catalog |
@@ -24,7 +24,7 @@ Nothing has been tested with real payments, real Google sign-in or a real AI pro
 
 1. **Make it real (before selling).** Deploy, connect Supabase and Paddle sandbox, pass the durable-queue
    staging runbook, and run five of your own automations for a week.
-2. **Start on events.** Incoming webhook and form triggers. Without them most business flows cannot begin.
+2. **Start on events.** Webhook and form triggers are built; test them on staging.
 3. **The apps your customers name.** Likely WhatsApp Business, SMS (Africa's Talking), Google Sheets, and
    mobile money through Pesapal or Flutterwave. Ask ten businesses first, then build the top two.
 4. **Trust.** Failure alerts by email, run history a non-technical person can read, one-click retry.

@@ -2,11 +2,13 @@ import { NODES } from "@/lib/automation-catalog";
 import { getConnectorActionForNode } from "@/lib/connector-manifests";
 import type { WorkflowNode } from "@/lib/workflow";
 import type { ExecutedStep } from "@/lib/execute-step.server";
+import { isEventTrigger, triggerFields } from "@/lib/event-trigger";
 import { AI_OUTPUT_FIELDS, isAiStep, MAX_AI_OUTPUT_CHARS } from "@/lib/ai-steps";
 
 /** Keep only contract-declared scalar output fields at the execution boundary. */
 export function sanitizeStepOutputs(node: WorkflowNode, step: ExecutedStep): ExecutedStep {
   if (!step.outputs) return step;
+  if (isEventTrigger(node.defId)) return { ...step, outputs: triggerFields(step.outputs) };
   const tool = NODES[node.defId]?.tool;
   const action = getConnectorActionForNode(node.defId, tool)?.action;
   if (isAiStep(node.defId)) {
