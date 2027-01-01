@@ -21,9 +21,11 @@ describe("candidatesFor", () => {
     expect(new Set(candidates.map((candidate) => candidate.id)).size).toBe(candidates.length);
   });
 
-  test("keeps intent-relevant candidates alongside required anchors", () => {
-    const candidates = candidatesFor("summarise new Notion tasks and post to Slack");
-    expect(candidates.some((candidate) => candidate.tool === "Notion")).toBe(true);
+  test("offers reviewed executable connectors and excludes catalog-only app actions", () => {
+    const candidates = candidatesFor("summarise new Notion tasks and post to Slack", 80);
     expect(candidates.some((candidate) => candidate.tool === "Slack")).toBe(true);
+    expect(candidates.some((candidate) => candidate.tool === "Notion")).toBe(false);
+    expect(candidates.filter((candidate) => candidate.kind === "action")
+      .every((candidate) => ["Gmail", "Slack", "HTTP"].includes(candidate.tool))).toBe(true);
   });
 });
