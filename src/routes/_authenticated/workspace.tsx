@@ -331,11 +331,13 @@ function Billing() {
         )}
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Available credits</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{credits.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Ready for eligible runs</p></div>
         <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Reserved credits</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{reserved.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Held for in-progress or reviewable work</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Credits consumed</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.creditsConsumed.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Settled credit ledger entries this period</p></div>
         <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Runs this period</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.runs.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">{usage.successfulRuns} successful · {usage.failedRuns} failed</p></div>
-        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Steps processed</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.attemptedSteps.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">{usage.successfulSteps} successful steps</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Run success rate</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.successRatePercent.toFixed(1)}%</p><p className="mt-1 text-xs text-muted-foreground">From recorded live run outcomes</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Average run duration</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{(usage.averageDurationMs / 1000).toFixed(1)}s</p><p className="mt-1 text-xs text-muted-foreground">{usage.attemptedSteps.toLocaleString()} attempted · {usage.successfulSteps.toLocaleString()} successful steps</p></div>
       </section>
 
       {plan && <section className="rounded-xl border border-border bg-surface p-5">
