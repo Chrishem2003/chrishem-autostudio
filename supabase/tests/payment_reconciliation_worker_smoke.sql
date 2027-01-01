@@ -45,13 +45,6 @@ begin
   select * into v_claim
     from public.claim_next_automation_payment_event('billing-worker', 120);
   if v_claim.provider_event_id <> 'evt-worker-checkout-001'
-     or v_claim.lease_owner is not null then
-    -- The RPC intentionally returns only the documented output columns; ownership
-    -- is verified against the durable row below.
-    null;
-  end if;
-
-  if v_claim.provider_event_id <> 'evt-worker-checkout-001'
      or v_claim.provider <> 'paddle'
      or v_claim.event_type <> 'transaction.completed'
      or v_claim.normalized_data #>> '{transaction,merchantReference}' <> v_reference then
