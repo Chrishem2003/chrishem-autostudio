@@ -162,7 +162,7 @@ begin
     if v_existing.provider_event_id <> p_provider_event_id
        or v_existing.amount_minor <> p_amount_minor
        or v_existing.currency <> p_currency
-       or v_existing.checkout_intent_id <> (
+       or v_existing.checkout_intent_id is distinct from (
          select id from public.automation_billing_checkout_intents
           where provider = p_provider and merchant_reference = p_merchant_reference
        ) then
