@@ -158,3 +158,58 @@ export function assessWorkflowGovernance(plan: {
     hasCriticalRisk,
   };
 }
+
+
+export interface GovernanceDraftStep {
+  defId: string;
+  name: string;
+  config: Record<string, string>;
+  reason: string;
+}
+
+/**
+ * Applies the governance review's missing-approval recommendations to a draft.
+ * One approval step is inserted before the first affected action and protects
+ * subsequent high-impact actions in the same linear draft. Existing steps and
+ * their configuration are preserved. This is a draft-editing convenience only:
+ * the normal server-side activation and execution gates remain authoritative.
+ */
+export function insertRecommendedApprovalSteps(
+  steps: readonly {
+    defId: string;
+    name: string;
+    config: Record<string, string>;
+    reason?: string;
+  }[],
+): GovernanceDraftStep[] {
+  const findings = assessWorkflowGovernance({ steps: steps.map(({ defId, name, config }) => ({ defId, name, config })) });
+  const missingApprovalIndexes = new Set(
+    findings
+      .filter((finding) => finding.code === "approval_gate_missing")
+      .map((finding) => finding.stepIndex),
+  );
+  const result: GovernanceDraftStep[] = [];
+  let approvalSeen = false;
+
+  for (let index = 0; index < steps.length; index += 1) {
+    const step = steps[index]!;
+    if (step.defId === "logic.approval") approvalSeen = true;
+    if (missingApprovalIndexes.has(index) && !approvalSeen) {
+      result.push({
+        defId: "logic.approval",
+        name: NODES["logic.approval"]?.label ?? "Human approval",
+        config: {},
+        reason: "Recommended safety gate inserted before a high-impact external action.",
+      });
+      approvalSeen = true;
+    }
+    result.push({
+      defId: step.defId,
+      name: step.name,
+      config: step.config,
+      reason: step.reason ?? "",
+    });
+  }
+
+  return result;
+}
