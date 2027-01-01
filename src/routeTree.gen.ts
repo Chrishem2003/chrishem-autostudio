@@ -21,6 +21,8 @@ import { Route as AuthenticatedWorkspaceRouteImport } from './routes/_authentica
 import { Route as OauthGmailReturnRouteImport } from './routes/oauth/gmail/return'
 import { Route as ApiPublicCronRunExecutionJobRouteImport } from './routes/api/public/cron/run-execution-job'
 import { Route as ApiPublicCronRunScheduledRouteImport } from './routes/api/public/cron/run-scheduled'
+import { Route as ApiWebhooksPaddleRouteImport } from './routes/api/webhooks/paddle'
+import { Route as ApiWebhooksFlutterwaveRouteImport } from './routes/api/webhooks/flutterwave'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -83,6 +85,16 @@ const ApiPublicCronRunScheduledRoute =
     path: '/api/public/cron/run-scheduled',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiWebhooksPaddleRoute = ApiWebhooksPaddleRouteImport.update({
+  id: '/api/webhooks/paddle',
+  path: '/api/webhooks/paddle',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiWebhooksFlutterwaveRoute = ApiWebhooksFlutterwaveRouteImport.update({
+  id: '/api/webhooks/flutterwave',
+  path: '/api/webhooks/flutterwave',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +108,10 @@ export interface FileRoutesByFullPath {
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
+  '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
+  '/api/webhooks/flutterwave': typeof ApiWebhooksFlutterwaveRoute
+  '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
+  '/api/webhooks/flutterwave': typeof ApiWebhooksFlutterwaveRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -124,6 +140,8 @@ export interface FileRoutesById {
   '/oauth/gmail/return': typeof OauthGmailReturnRoute
   '/api/public/cron/run-execution-job': typeof ApiPublicCronRunExecutionJobRoute
   '/api/public/cron/run-scheduled': typeof ApiPublicCronRunScheduledRoute
+  '/api/webhooks/paddle': typeof ApiWebhooksPaddleRoute
+  '/api/webhooks/flutterwave': typeof ApiWebhooksFlutterwaveRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -139,6 +157,8 @@ export interface FileRouteTypes {
     | '/oauth/gmail/return'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
+    | '/api/webhooks/paddle'
+    | '/api/webhooks/flutterwave'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -166,6 +186,8 @@ export interface FileRouteTypes {
     | '/oauth/gmail/return'
     | '/api/public/cron/run-execution-job'
     | '/api/public/cron/run-scheduled'
+    | '/api/webhooks/paddle'
+    | '/api/webhooks/flutterwave'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -180,6 +202,8 @@ export interface RootRouteChildren {
   OauthGmailReturnRoute: typeof OauthGmailReturnRoute
   ApiPublicCronRunExecutionJobRoute: typeof ApiPublicCronRunExecutionJobRoute
   ApiPublicCronRunScheduledRoute: typeof ApiPublicCronRunScheduledRoute
+  ApiWebhooksPaddleRoute: typeof ApiWebhooksPaddleRoute
+  ApiWebhooksFlutterwaveRoute: typeof ApiWebhooksFlutterwaveRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -268,6 +292,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCronRunScheduledRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/webhooks/paddle': {
+      id: '/api/webhooks/paddle'
+      path: '/api/webhooks/paddle'
+      fullPath: '/api/webhooks/paddle'
+      preLoaderRoute: typeof ApiWebhooksPaddleRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/webhooks/flutterwave': {
+      id: '/api/webhooks/flutterwave'
+      path: '/api/webhooks/flutterwave'
+      fullPath: '/api/webhooks/flutterwave'
+      preLoaderRoute: typeof ApiWebhooksFlutterwaveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -294,6 +332,8 @@ const rootRouteChildren: RootRouteChildren = {
   OauthGmailReturnRoute: OauthGmailReturnRoute,
   ApiPublicCronRunExecutionJobRoute: ApiPublicCronRunExecutionJobRoute,
   ApiPublicCronRunScheduledRoute: ApiPublicCronRunScheduledRoute,
+  ApiWebhooksPaddleRoute: ApiWebhooksPaddleRoute,
+  ApiWebhooksFlutterwaveRoute: ApiWebhooksFlutterwaveRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
