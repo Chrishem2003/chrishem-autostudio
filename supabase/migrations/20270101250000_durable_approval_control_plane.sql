@@ -82,7 +82,25 @@ create index if not exists execution_approval_events_request_idx
 
 alter table public.execution_approval_events enable row level security;
 revoke all on table public.execution_approval_events from public, anon, authenticated;
-grant all on table public.execution_approval_events to service_role;
+grant select on table public.execution_approval_events to service_role;
+
+
+create or replace function public.prevent_execution_approval_event_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $
+begin
+  raise exception 'Approval event evidence is append-only';
+end;
+$;
+
+revoke all on function public.prevent_execution_approval_event_mutation() from public, anon, authenticated, service_role;
+
+create trigger execution_approval_events_append_only
+before update or delete on public.execution_approval_events
+for each row execute function public.prevent_execution_approval_event_mutation();
 
 create or replace function public.guard_execution_approval_decision()
 returns trigger
