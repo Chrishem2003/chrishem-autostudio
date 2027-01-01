@@ -26,7 +26,6 @@ import {
   autoChain,
   autoLayout,
   blankWorkflow,
-  exportForN8n,
   makeNode,
   orderedNodes,
   simulateRun,
@@ -378,18 +377,6 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
     });
   };
 
-  const exportFlow = async () => {
-    if (!active) return;
-    const json = JSON.stringify(exportForN8n(active), null, 2);
-    try {
-      await navigator.clipboard.writeText(json);
-      toast.success("Workflow JSON copied — paste it into n8n.");
-    } catch {
-      toast.message("Copy blocked by the browser", { description: "Open the console to grab the JSON." });
-      console.log(json);
-    }
-  };
-
   const useTemplate = (templateId: string) => {
     const tpl = TEMPLATES.find((t) => t.id === templateId);
     if (!tpl) return;
@@ -408,7 +395,6 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
     { id: "doctor", label: "Open the flow doctor", hint: "fix issues", run: () => setTab("doctor") },
     { id: "accounts", label: "Review the accounts this flow needs", hint: "connections", run: () => setTab("accounts") },
     { id: "time", label: "Open time-travel debugging", hint: "inspect a run", run: () => setTab("time") },
-    { id: "export", label: "Copy n8n workflow JSON", hint: "export", run: () => void exportFlow() },
     { id: "new", label: "Start a new flow", hint: "blank canvas", run: () => {
       const wf = blankWorkflow(active?.vertical);
       commit([...workflows, wf]);
@@ -681,7 +667,6 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
                 steps={steps}
                 running={running}
                 onRun={runFlow}
-                onExport={exportFlow}
                 onSelectNode={setSelectedId}
               />
             ) : tab === "doctor" ? (

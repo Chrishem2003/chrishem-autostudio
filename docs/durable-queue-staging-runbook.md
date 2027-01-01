@@ -10,7 +10,7 @@
 - [ ] Confirm the project ref and target environment with a second person before applying migrations.
 - [ ] Confirm the application deployment includes `POST /api/public/cron/run-execution-job`.
 - [ ] Configure the server-side Supabase URL and service-role key in the deployment secret store.
-- [ ] Configure `LOVABLE_CRON_SECRET` in the deployment secret store; do not expose it as a client-side `VITE_*` variable.
+- [ ] Configure `AUTOSTUDIO_CRON_SECRET` in the deployment secret store; do not expose it as a client-side `VITE_*` variable.
 - [ ] Keep `AUTOSTUDIO_DURABLE_QUEUE_ENABLED=false` while validating the worker endpoint.
 - [ ] In staging, disable or de-publish unrelated live automations so a rollout test cannot trigger unintended external actions.
 

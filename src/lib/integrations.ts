@@ -207,7 +207,6 @@ export const APPS: AppDef[] = [
   A("Segment", "Analytics", ["track event", "identify"], ["event received"], "apiKey"),
 
   // AI & ML
-  A("Lovable AI", "AI & ML", ["completion", "classification", "embedding", "image"], ["generation finished"], "none"),
   A("OpenAI", "AI & ML", ["completion", "embedding", "image", "transcription"], ["run completed"], "apiKey"),
   A("Anthropic", "AI & ML", ["completion", "tool call"], ["run completed"], "apiKey"),
   A("Google Gemini", "AI & ML", ["completion", "embedding", "image"], ["run completed"], "apiKey"),

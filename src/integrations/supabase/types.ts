@@ -488,6 +488,18 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      list_public_gallery: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          id: string
+          name: string
+          description: string | null
+          vertical: string | null
+          published_at: string | null
+          nodes: Json
+          edges: Json
+        }[]
+      }
       owns_automation: { Args: { _automation_id: string }; Returns: boolean }
       owns_run: { Args: { _run_id: string }; Returns: boolean }
       consume_ai_plan_quota: { Args: { _task: string }; Returns: string | null }
