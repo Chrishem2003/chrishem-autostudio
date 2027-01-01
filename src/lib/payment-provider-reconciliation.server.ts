@@ -49,7 +49,13 @@ function minorUnitDigits(currency: string): number {
 export function amountToMinorUnits(amount: unknown, currency: string): number {
   if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Invalid currency code.");
   const digits = minorUnitDigits(currency);
-  const source = typeof amount === "number" && Number.isFinite(amount)
+  const roundedNumber = typeof amount === "number" && Number.isFinite(amount)
+    ? Number(amount.toFixed(digits))
+    : null;
+  if (typeof amount === "number" && (roundedNumber === null || Math.abs(amount - roundedNumber) > 1e-9)) {
+    throw new Error("Provider amount exceeds the currency's supported precision.");
+  }
+  const source = typeof amount === "number" && roundedNumber !== null
     ? amount.toFixed(digits)
     : typeof amount === "string" ? amount : "";
   if (!/^(?:0|[1-9]\d*)(?:\.\d+)?$/.test(source)) {
