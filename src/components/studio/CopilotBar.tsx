@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { composeFlow } from "@/lib/copilot.functions";
 import { candidatesFor, nextPlanClarification, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
 import { NODES } from "@/lib/automation-catalog";
 import { assessWorkflowPreflight } from "@/lib/workflow-preflight";
+import { assessWorkflowGovernance } from "@/lib/workflow-governance";
 import { KIND_STYLE } from "./kind-styles";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +24,7 @@ const EXAMPLES = [
 ];
 
 export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: Props) {
+  const { user } = useAuth();
   const [intent, setIntent] = useState("");
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -30,8 +33,12 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
   const run = async (text: string) => {
     const value = text.trim();
     if (value.length < 3 || busy) return;
-    setBusy(true);
     const fallback = planFromIntent(value, vertical);
+    if (!user) {
+      setPlan({ ...fallback, notes: [...fallback.notes, "Sign in to use AI-assisted composition. You can still create and edit this draft with the offline planner."] });
+      return;
+    }
+    setBusy(true);
     try {
       const res = await compose({ data: { intent: value, vertical, candidates: candidatesFor(value) } });
       if (res.ok && res.defIds.length) {
@@ -58,6 +65,7 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
 
   const readiness = plan ? planReadiness(plan) : null;
   const preflight = plan ? assessWorkflowPreflight(plan) : null;
+  const governance = plan ? assessWorkflowGovernance(plan) : null;
   const clarification = plan ? nextPlanClarification(plan) : null;
   const answerClarification = (value: string) => {
     if (!plan || !clarification || !value.trim()) return;
@@ -116,7 +124,7 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                 }}
                 className="rounded-md border border-border px-2 py-1 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/60 hover:text-foreground"
               >
-                Add to {flowName ? (flowName.length > 18 ? `${flowName.slice(0, 18)}…` : flowName) : "this flow"}
+                Add draft to {flowName ? (flowName.length > 18 ? `${flowName.slice(0, 18)}…` : flowName) : "this flow"}
               </button>
               <button
                 onClick={() => {
@@ -125,7 +133,7 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                 }}
                 className="rounded-md border border-primary/60 bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary"
               >
-                Provision on new canvas
+                Create draft canvas
               </button>
             </div>
           </div>
@@ -154,6 +162,31 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
               );
             })}
           </ol>
+          {governance ? (
+            <div className="mt-3 rounded-md border border-border bg-card px-2.5 py-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold text-foreground">Safety & cost review</span>
+                <span className="text-[10px] text-muted-foreground">{governance.externalActions} external action(s) · ~{governance.estimatedCredits} estimated credit(s)</span>
+              </div>
+              <p className="mt-1 text-[10px] text-muted-foreground">Credits are a planning estimate, not a price quote. Final charges are based on successfully completed billable actions.</p>
+              {governance.findings.length ? (
+                <ul className="mt-2 space-y-2">
+                  {governance.findings.map((finding, index) => (
+                    <li key={finding.code + finding.stepIndex + index} className="border-t border-border/70 pt-2 text-[11px]">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className={cn("rounded px-1.5 py-0.5 font-semibold uppercase", finding.severity === "critical" ? "bg-destructive/10 text-destructive" : finding.severity === "high" ? "bg-amber-500/10 text-amber-700" : "bg-muted text-muted-foreground")}>{finding.severity}</span>
+                        <span className="font-semibold text-foreground">{finding.title}</span>
+                        <span className="text-muted-foreground">· {plan.steps[finding.stepIndex]?.name}</span>
+                      </div>
+                      <p className="mt-1 text-muted-foreground">{finding.detail}</p>
+                      <p className="mt-1 text-foreground/80">Recommended: {finding.recommendation}</p>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="mt-2 text-[11px] text-emerald-700">No elevated external-action risks detected in this draft.</p>}
+              <p className="mt-2 text-[10px] text-muted-foreground">This assessment is advisory. It does not replace server-side permissions, connector checks, or the live execution approval process.</p>
+            </div>
+          ) : null}
           {readiness ? (
             <div className="mt-3 rounded-md border border-border bg-card px-2.5 py-2">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px]">
@@ -221,7 +254,7 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                 </ul>
               ) : null}
               <p className="mt-1.5 text-[10px] text-muted-foreground">
-                Add the pipeline, complete these settings, then run a test. Nothing is activated by generating a plan.
+                Add this as a draft, complete the settings and connector checks, then run a test. Nothing is activated by generating a plan.
               </p>
             </div>
           ) : null}
