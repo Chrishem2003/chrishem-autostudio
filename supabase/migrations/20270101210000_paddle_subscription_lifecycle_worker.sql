@@ -113,6 +113,9 @@ begin
     from public.automation_payment_provider_events e
    where e.event_type in ('transaction.completed', 'charge.completed')
      and e.normalized_data <> '{}'::jsonb
+     -- Paddle renewal transactions have subscription_id but no checkout merchant reference.
+     -- Leave them for the dedicated renewal-accounting worker instead of retrying them as new checkouts.
+     and (e.provider <> 'paddle' or e.normalized_data #>> '{transaction,merchantReference}' is not null)
      and (
        e.status = 'received'
        or (e.status = 'processing' and e.lease_expires_at <= now())
