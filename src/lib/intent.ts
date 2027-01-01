@@ -1,4 +1,5 @@
 import { NODES, type NodeDef, type NodeKind } from "./automation-catalog";
+import { getConnectorActionForNode } from "./connector-manifests";
 
 export interface PlannedStep {
   defId: string;
@@ -39,6 +40,14 @@ function scoreDef(def: NodeDef, words: string[]): number {
   return score;
 }
 
+/** Keep the AI planner honest: catalog-only app actions are not offered as executable choices. */
+function plannerNodes(): NodeDef[] {
+  return Object.values(NODES).filter((def) => {
+    const external = def.kind === "action" || def.id.startsWith("app.") || def.id.startsWith("apptrigger.");
+    return !external || Boolean(getConnectorActionForNode(def.id, def.tool));
+  });
+}
+
 const KIND_SEQUENCE: NodeKind[] = ["trigger", "logic", "ai", "action", "output"];
 
 const HINTS: Array<{ test: RegExp; defId: string; reason: string }> = [
@@ -73,7 +82,7 @@ export function planFromIntent(intent: string, vertical?: string): Plan {
 
   for (const h of HINTS) if (h.test.test(intent.toLowerCase())) add(h.defId, h.reason);
 
-  const ranked = Object.values(NODES)
+  const ranked = plannerNodes()
     .map((def) => ({ def, score: scoreDef(def, words) }))
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score);
