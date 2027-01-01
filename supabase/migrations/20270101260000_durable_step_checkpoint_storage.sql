@@ -2,7 +2,8 @@
 -- it does not create an approval pause or enable workflow continuation.
 alter table public.run_step_logs
   add column if not exists step_index integer,
-  add column if not exists node_id text;
+  add column if not exists node_id text,
+  add column if not exists duration_ms integer;
 
 create unique index if not exists run_step_logs_run_step_index_unique
   on public.run_step_logs (run_id, step_index)
