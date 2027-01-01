@@ -595,6 +595,18 @@ export type Database = {
         };
         Returns: boolean;
       }
+      reserve_automation_credits: {
+        Args: { p_user_id: string; p_idempotency_key: string; p_credits: number };
+        Returns: string;
+      };
+      settle_automation_credits: {
+        Args: { p_user_id: string; p_reservation_id: string; p_actual_credits: number; p_workflow_run_id?: string | null };
+        Returns: boolean;
+      };
+      release_automation_credits: {
+        Args: { p_user_id: string; p_reservation_id: string };
+        Returns: boolean;
+      };
     }
     Enums: {
       automation_status: "draft" | "live" | "paused"
