@@ -118,3 +118,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_provider_subscription_lifecycle.sql
       - name: Verify provider subscription ownership, event ordering and cancellation semantics
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/provider_subscription_lifecycle_smoke.sql
+      - name: Store minimal verified provider webhook facts
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101190000_verified_provider_webhook_intake.sql
+      - name: Verify normalized fact allowlist and lease ownership
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/verified_provider_webhook_intake_smoke.sql
