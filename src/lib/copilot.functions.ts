@@ -63,10 +63,12 @@ export const composeFlow = createServerFn({ method: "POST" })
         return { ok: false, defIds: [], rationale: "", error: "AI planner request failed. The offline planner is available; please retry shortly." };
       }
 
-      const jsonSlice = responseText.slice(responseText.indexOf("{"), responseText.lastIndexOf("}") + 1);
-      if (!jsonSlice || jsonSlice === responseText) {
+      const jsonStart = responseText.indexOf("{");
+      const jsonEnd = responseText.lastIndexOf("}");
+      if (jsonStart < 0 || jsonEnd <= jsonStart) {
         return { ok: false, defIds: [], rationale: "", error: "AI returned an invalid plan. The offline planner is available." };
       }
+      const jsonSlice = responseText.slice(jsonStart, jsonEnd + 1);
       const plan = JSON.parse(jsonSlice) as { defIds?: unknown; rationale?: unknown };
       const allowed = new Set(data.candidates.map((candidate) => candidate.id));
       const defIds = Array.isArray(plan.defIds)
