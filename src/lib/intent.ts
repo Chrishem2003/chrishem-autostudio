@@ -119,12 +119,36 @@ function seedConfig(def: NodeDef, intent: string): Record<string, string> {
   return config;
 }
 
-/** Compact candidate list handed to the model so the payload stays small. */
+/** Compact candidate list handed to the model so the payload stays small.
+ * Always include a viable start, an action, and a result step. Without these
+ * anchors the AI contract validator can only reject an otherwise useful plan.
+ */
 export function candidatesFor(intent: string, limit = 60) {
   const words = tokens(intent);
-  return Object.values(NODES)
+  const ranked = Object.values(NODES)
     .map((def) => ({ def, score: scoreDef(def, words) }))
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map(({ def }) => ({ id: def.id, label: def.label, kind: def.kind, tool: def.tool, summary: def.summary }));
+    .sort((a, b) => b.score - a.score);
+
+  const capacity = Math.max(3, Math.min(80, Math.floor(limit) || 60));
+  const bestOfKind = (kind: NodeKind, fallbackId: string) =>
+    ranked.find(({ def }) => def.kind === kind)?.def ?? NODES[fallbackId]!;
+
+  const required = [
+    bestOfKind("trigger", "trigger.webhook"),
+    bestOfKind("action", "action.http"),
+    bestOfKind("output", "output.report"),
+  ];
+  const selected = new Map(required.map((def) => [def.id, def]));
+  for (const { def } of ranked) {
+    if (selected.size >= capacity) break;
+    selected.set(def.id, def);
+  }
+
+  return [...selected.values()].map((def) => ({
+    id: def.id,
+    label: def.label,
+    kind: def.kind,
+    tool: def.tool,
+    summary: def.summary,
+  }));
 }
