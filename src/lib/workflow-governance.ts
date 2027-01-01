@@ -67,8 +67,10 @@ export function assessWorkflowGovernance(plan: {
     const communication = /email|gmail|slack|sms|whatsapp|message/.test(id);
     const mutatingHttp = step.defId === "action.http" && ["POST", "PUT", "PATCH", "DELETE"].includes(method);
     const approvalBefore = approvalIndexes.some((index) => index < stepIndex);
+    let stepRequiresApproval = false;
 
     if (destructive) {
+      stepRequiresApproval = true;
       hasCriticalRisk = true;
       requiresHumanApproval = true;
       add(
@@ -80,6 +82,7 @@ export function assessWorkflowGovernance(plan: {
         "Keep this step disabled until its target, scope, and recovery procedure are reviewed. Add a human approval step before it.",
       );
     } else if (financial) {
+      stepRequiresApproval = true;
       requiresHumanApproval = true;
       add(
         stepIndex,
@@ -90,6 +93,7 @@ export function assessWorkflowGovernance(plan: {
         "Require an authorized person to review the amount, recipient, currency, and idempotency before activation.",
       );
     } else if (communication) {
+      stepRequiresApproval = true;
       requiresHumanApproval = true;
       add(
         stepIndex,
@@ -100,6 +104,7 @@ export function assessWorkflowGovernance(plan: {
         "Review recipients, message content, and duplicate-send protection. Add a human approval step before activation.",
       );
     } else if (mutatingHttp) {
+      stepRequiresApproval = true;
       requiresHumanApproval = true;
       add(
         stepIndex,
@@ -120,7 +125,7 @@ export function assessWorkflowGovernance(plan: {
       );
     }
 
-    if (requiresHumanApproval && !approvalBefore) {
+    if (stepRequiresApproval && !approvalBefore) {
       add(
         stepIndex,
         "approval_gate_missing",
