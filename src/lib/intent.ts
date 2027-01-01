@@ -54,8 +54,8 @@ function plannerNodes(): NodeDef[] {
 const KIND_SEQUENCE: NodeKind[] = ["trigger", "logic", "ai", "action", "output"];
 
 const HINTS: Array<{ test: RegExp; defId: string; reason: string }> = [
-  { test: /\\bschedule|every (day|hour|week|morning)|daily|nightly|cron\\b/, defId: "trigger.schedule", reason: "Recurring wording implies a schedule trigger." },
-  { test: /\\bonly if|if |when .* is|qualif|threshold|above|below\\b/, defId: "logic.filter", reason: "Conditional wording adds a filter gate." },
+  { test: /\bschedule|every (day|hour|week|morning)|daily|nightly|cron\b/, defId: "trigger.schedule", reason: "Recurring wording implies a schedule trigger." },
+  { test: /\bonly if|if |when .* is|qualif|threshold|above|below\b/, defId: "logic.filter", reason: "Conditional wording adds a filter gate." },
 ];
 
 function pick(id: string): NodeDef | undefined {
@@ -77,10 +77,10 @@ export function planFromIntent(intent: string, vertical?: string): Plan {
   };
 
   for (const h of HINTS) if (h.test.test(intent.toLowerCase())) add(h.defId, h.reason);
-  if (/\\b(approv|sign-?off|review by)\\b/i.test(intent)) {
+  if (/\b(approv|sign-?off|review by)\b/i.test(intent)) {
     notes.push("Human approval is not yet a durable live execution step. This draft does not insert a decorative approval node; sensitive actions must remain disabled until persisted reviewer decisions and resume controls are implemented.");
   }
-  if (/\\b(wait|delay|after \\d+)\\b/i.test(intent)) {
+  if (/\b(wait|delay|after \d+)\b/i.test(intent)) {
     notes.push("Durable wait/resume is not yet implemented. This draft does not insert a wait node that the live executor cannot honor.");
   }
   if (/\b(webhook|inbound|email arrives|email received|inbox|notion page|database row)\b/i.test(intent)) {
