@@ -1,7 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useAuth } from "@/hooks/use-auth";
-import { recordRun, saveAutomation } from "@/lib/cloud.functions";
+import { saveAutomation } from "@/lib/cloud.functions";
 import { executeAutomationFlow } from "@/lib/execution.functions";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -75,7 +75,6 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
   const signedIn = !!user;
   const navigate = useNavigate();
   const saveFn = useServerFn(saveAutomation);
-  const recordRunFn = useServerFn(recordRun);
   const executeAutomationFlowFn = useServerFn(executeAutomationFlow);
   const liveRequestIds = useRef<Record<string, string>>({});
 
@@ -338,43 +337,20 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
       return;
     }
 
-    // Test runs are previews only. They do not call provider APIs.
+    // Preview is a synchronous, deterministic preflight. It is not an execution
+    // and must never be written to run history or usage/billing metrics.
     const result = simulateRun(active);
     if (result.length === 0) {
-      toast.error("Nothing to run yet — add and connect a couple of steps.");
+      toast.error("Nothing to preview yet — add and connect a couple of steps.");
       return;
     }
-    setSteps([]);
-    setRunning(true);
+    setSteps(result);
+    setRunning(false);
+    setRunningId(null);
     setTab("run");
-    result.forEach((step, index) => {
-      window.setTimeout(() => {
-        setRunningId(step.nodeId);
-        setSteps((prev) => [...prev, step]);
-        if (index === result.length - 1) {
-          setRunning(false);
-          setRunningId(null);
-          const failed = result.filter((item) => item.status === "failed").length;
-          if (failed) toast.error(`Test run finished with ${failed} failed step${failed > 1 ? "s" : ""}.`);
-          else toast.success("Test run completed. No external actions were taken.");
-          if (signedIn && active.cloudId) {
-            recordRunFn({
-              data: {
-                automationId: active.cloudId,
-                triggerType: "manual",
-                isDryRun: true,
-                steps: result.map((item) => ({
-                  label: item.label.slice(0, 160),
-                  status: item.status === "failed" ? "failed" : "dry_run",
-                  durationMs: Math.max(0, Math.round(item.ms)),
-                  detail: item.detail.slice(0, 500),
-                })),
-              },
-            }).catch(() => {});
-          }
-        }
-      }, 320 * (index + 1));
-    });
+    const failed = result.filter((item) => item.status === "failed").length;
+    if (failed) toast.error(`Preview found ${failed} issue${failed > 1 ? "s" : ""}.`);
+    else toast.success("Preview completed. No external actions were taken.");
   };
 
   const useTemplate = (templateId: string) => {
@@ -390,7 +366,7 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
   };
 
   const commands: CommandAction[] = [
-    { id: "run", label: "Run this flow", hint: "simulate", run: runFlow },
+    { id: "run", label: "Preview this flow", hint: "preflight", run: runFlow },
     { id: "tidy", label: "Tidy up and connect everything", hint: "auto-layout", run: () => update((w) => autoLayout(autoChain(w))) },
     { id: "doctor", label: "Open the flow doctor", hint: "fix issues", run: () => setTab("doctor") },
     { id: "accounts", label: "Review the accounts this flow needs", hint: "connections", run: () => setTab("accounts") },
