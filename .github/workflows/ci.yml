@@ -126,3 +126,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101200000_payment_reconciliation_worker.sql
       - name: Verify payment event worker claims and atomic fulfilment
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/payment_reconciliation_worker_smoke.sql
+      - name: Add Paddle subscription lifecycle reconciliation worker
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101210000_paddle_subscription_lifecycle_worker.sql
+      - name: Verify leased subscription lifecycle processing and payment worker isolation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_subscription_lifecycle_worker_smoke.sql
