@@ -88,7 +88,19 @@ Acceptance requires all of the following:
 6. Lease loss, worker interruption, and uncertain outcomes are reconciled without blind retries.
 7. Run history accurately reflects both successful and interrupted jobs.
 
-## 6. Rollback
+## 6. Usage ledger verification
+
+The migration `supabase/migrations/20270101110000_workflow_usage_ledger.sql` adds a tenant-scoped, append-only usage fact for each completed live queue run.
+
+- [ ] Confirm one `workflow_usage_events` row exists for each finalized live `run_logs` row.
+- [ ] Confirm `run_id` and `execution_job_id` uniqueness prevent duplicate usage rows on worker retries.
+- [ ] Confirm users can read only their own usage rows and cannot insert, update, or delete ledger rows directly.
+- [ ] Confirm `metered_units` equals `steps_attempted`, including failed attempts.
+- [ ] Confirm the ledger records facts only: no credit deduction, plan limit, payment, or provider cost is applied by this migration.
+
+Do not convert these units into customer charges until plan entitlements, provider-cost attribution, refunds/adjustments, and billing reconciliation have been reviewed and separately approved.
+
+## 7. Rollback
 
 To stop queue processing safely:
 
