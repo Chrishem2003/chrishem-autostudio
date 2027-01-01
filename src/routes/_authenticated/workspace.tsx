@@ -19,7 +19,7 @@ import { explainFailure } from "@/lib/assist.functions";
 import { detectConflicts } from "@/lib/conflicts";
 import { cn } from "@/lib/utils";
 import { setPublished } from "@/lib/gallery.functions";
-import { getCustomerBillingSnapshot } from "@/lib/billing.functions";
+import { createPaddleCustomerPortalSession, getCustomerBillingSnapshot } from "@/lib/billing.functions";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
@@ -284,6 +284,11 @@ function Integrations() {
 
 
 function Billing() {
+  const createPortal = useServerFn(createPaddleCustomerPortalSession);
+  const portalMutation = useMutation({
+    mutationFn: () => createPortal(),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
   const load = useServerFn(getCustomerBillingSnapshot);
   const q = useQuery({ queryKey: ["customer-billing"], queryFn: () => load(), staleTime: 30_000 });
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading your plan and usage…</p>;
@@ -308,14 +313,31 @@ function Billing() {
           <span className="rounded-full border border-border px-3 py-1 text-xs font-medium capitalize">{account?.subscription_status ?? "not provisioned"}</span>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">Billing period: {date(usage.periodStart)} – {date(usage.periodEnd)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Plan changes and payment collection are not enabled in this dashboard yet. No payment method is charged here.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={portalMutation.isPending}
+            onClick={() => portalMutation.mutate()}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {portalMutation.isPending ? "Opening secure billing…" : "Manage billing & invoices"}
+          </button>
+          <span className="text-xs text-muted-foreground">Secure Paddle-hosted portal. Available after a verified Paddle subscription is linked.</span>
+        </div>
+        {portalMutation.isError && (
+          <p role="alert" className="mt-2 text-xs text-destructive">
+            {portalMutation.error instanceof Error ? portalMutation.error.message : "The billing portal could not be opened."}
+          </p>
+        )}
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Available credits</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{credits.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Ready for eligible runs</p></div>
         <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Reserved credits</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{reserved.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Held for in-progress or reviewable work</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Credits consumed</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.creditsConsumed.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Settled credit ledger entries this period</p></div>
         <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Runs this period</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.runs.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">{usage.successfulRuns} successful · {usage.failedRuns} failed</p></div>
-        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Steps processed</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.attemptedSteps.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">{usage.successfulSteps} successful steps</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Run success rate</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.successRatePercent.toFixed(1)}%</p><p className="mt-1 text-xs text-muted-foreground">From recorded live run outcomes</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Average run duration</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{(usage.averageDurationMs / 1000).toFixed(1)}s</p><p className="mt-1 text-xs text-muted-foreground">{usage.attemptedSteps.toLocaleString()} attempted · {usage.successfulSteps.toLocaleString()} successful steps</p></div>
       </section>
 
       {plan && <section className="rounded-xl border border-border bg-surface p-5">
