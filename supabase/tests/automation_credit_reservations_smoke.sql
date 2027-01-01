@@ -10,6 +10,9 @@ declare
   mutation_rejected boolean := false;
 begin
   insert into auth.users(id) values (v_user);
+  -- This smoke test runs before the later signup-provisioning migration.
+  -- Provision the test account explicitly here; the next migration separately
+  -- verifies that the auth.users trigger provisions accounts automatically.
   insert into public.automation_billing_accounts(
     user_id, plan_code, subscription_status, available_credits
   ) values (v_user, 'pro', 'active', 100);

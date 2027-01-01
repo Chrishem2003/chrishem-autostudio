@@ -607,6 +607,14 @@ export type Database = {
         Args: { p_user_id: string; p_reservation_id: string };
         Returns: boolean;
       };
+      flag_stale_automation_credit_reservations: {
+        Args: { p_stale_after?: string };
+        Returns: number;
+      };
+      resolve_automation_credit_reconciliation: {
+        Args: { p_user_id: string; p_reservation_id: string; p_actual_credits: number; p_confirmed_no_side_effects: boolean; p_resolution_key: string };
+        Returns: boolean;
+      };
     }
     Enums: {
       automation_status: "draft" | "live" | "paused"
