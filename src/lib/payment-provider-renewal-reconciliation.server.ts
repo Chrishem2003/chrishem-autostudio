@@ -149,10 +149,11 @@ export async function processOnePaddleRenewal(): Promise<Record<string, unknown>
     const periodStart = isoTimestamp(period["starts_at"], "billing_period_start");
     const periodEnd = isoTimestamp(period["ends_at"], "billing_period_end");
     if (!event.subscription_period_started_at || !event.subscription_period_ends_at
-        || periodStart !== isoTimestamp(event.subscription_period_started_at, "mapped_period_start")
-        || periodEnd !== isoTimestamp(event.subscription_period_ends_at, "mapped_period_end")) {
+        || Date.parse(periodStart) < Date.parse(isoTimestamp(event.subscription_period_started_at, "mapped_period_start"))
+        || Date.parse(periodEnd) < Date.parse(isoTimestamp(event.subscription_period_ends_at, "mapped_period_end"))
+        || Date.parse(periodEnd) <= Date.parse(periodStart)) {
       await completeIgnored(event, workerId);
-      return { processed: 1, outcome: "ignored", reason: "renewal_period_does_not_match_provider_subscription" };
+      return { processed: 1, outcome: "ignored", reason: "renewal_period_is_stale_or_does_not_advance_subscription" };
     }
 
     const applied = await adminRpc<boolean>("apply_verified_automation_renewal", {
