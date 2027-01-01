@@ -6,11 +6,10 @@ interface Props {
   steps: RunStep[];
   running: boolean;
   onRun: () => void;
-  onExport: () => void;
   onSelectNode: (id: string) => void;
 }
 
-export function RunPanel({ issues, steps, running, onRun, onExport, onSelectNode }: Props) {
+export function RunPanel({ issues, steps, running, onRun, onSelectNode }: Props) {
   const total = steps.reduce((sum, s) => sum + s.ms, 0);
   return (
     <div className="flex h-full flex-col">
@@ -21,12 +20,6 @@ export function RunPanel({ issues, steps, running, onRun, onExport, onSelectNode
           className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
         >
           {running ? "Running…" : "Test run"}
-        </button>
-        <button
-          onClick={onExport}
-          className="rounded-lg border border-border px-3 py-1.5 text-sm font-medium transition-colors hover:border-primary/60"
-        >
-          Export for n8n
         </button>
         {steps.length > 0 && !running ? (
           <span className="ml-auto font-mono text-xs text-muted-foreground">{total} ms</span>
