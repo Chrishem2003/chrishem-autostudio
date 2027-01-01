@@ -91,6 +91,30 @@ security definer
 set search_path = ''
 as $$
 begin
+  if tg_op = 'INSERT' then
+    if not exists (
+      select 1
+        from public.automations a
+        join public.execution_jobs j
+          on j.automation_id = a.id
+       where a.id = new.automation_id
+         and a.user_id = new.requested_by
+         and a.user_id = new.assigned_to
+         and j.id = new.execution_job_id
+         and j.status = 'running'
+         and (new.run_id is null or exists (
+           select 1 from public.run_logs r
+            where r.id = new.run_id
+              and r.automation_id = a.id
+              and r.execution_job_id = j.id
+         ))
+    ) then
+      raise exception 'Approval request must belong to the automation owner and active job';
+    end if;
+    new.updated_at := now();
+    return new;
+  end if;
+
   if tg_op = 'UPDATE' then
     if old.status <> 'pending' then
       raise exception 'Approval request is already decided';
