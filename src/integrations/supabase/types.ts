@@ -607,6 +607,18 @@ export type Database = {
         Args: { p_user_id: string; p_reservation_id: string };
         Returns: boolean;
       };
+      claim_automation_execution_entitlement: {
+        Args: { p_user_id: string; p_automation_id: string; p_job_id: string };
+        Returns: boolean;
+      };
+      heartbeat_automation_execution_entitlement: {
+        Args: { p_user_id: string; p_job_id: string };
+        Returns: boolean;
+      };
+      finish_automation_execution_entitlement: {
+        Args: { p_user_id: string; p_job_id: string };
+        Returns: boolean;
+      };
       flag_stale_automation_credit_reservations: {
         Args: { p_stale_after?: string };
         Returns: number;
