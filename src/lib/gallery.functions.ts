@@ -19,12 +19,7 @@ export const listGallery = createServerFn({ method: "GET" }).handler(async (): P
   const sb = createClient<Database>(process.env["SUPABASE_URL"]!, process.env["SUPABASE_PUBLISHABLE_KEY"]!, {
     auth: { storage: undefined, persistSession: false, autoRefreshToken: false },
   });
-  const { data, error } = await sb
-    .from("automations")
-    .select("id, name, description, vertical, published_at, flow_json")
-    .eq("is_published", true)
-    .order("published_at", { ascending: false })
-    .limit(100);
+  const { data, error } = await sb.rpc("list_public_gallery");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => {
     const f = (r.flow_json ?? {}) as { nodes?: GalleryFlow["nodes"]; edges?: GalleryFlow["edges"] };
@@ -34,8 +29,12 @@ export const listGallery = createServerFn({ method: "GET" }).handler(async (): P
       description: r.description,
       vertical: r.vertical,
       publishedAt: r.published_at,
-      nodes: (f.nodes ?? []).map((n) => ({ id: n.id, defId: n.defId, x: n.x, y: n.y, name: n.name })),
-      edges: (f.edges ?? []).map((e) => ({ id: e.id, from: e.from, to: e.to })),
+      nodes: Array.isArray(r.nodes)
+        ? (r.nodes as unknown as GalleryFlow["nodes"])
+        : (f.nodes ?? []).map((n) => ({ id: n.id, defId: n.defId, x: n.x, y: n.y, name: n.name })),
+      edges: Array.isArray(r.edges)
+        ? (r.edges as unknown as GalleryFlow["edges"])
+        : (f.edges ?? []).map((e) => ({ id: e.id, from: e.from, to: e.to })),
     };
   });
 });
