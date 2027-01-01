@@ -37,10 +37,10 @@ begin
     )
   ) then raise exception 'Webhook facts were not stored'; end if;
 
-  -- Simulate the intake lease expiring before the scheduled worker executes.
-  update public.automation_payment_provider_events
-     set lease_expires_at = now() - interval '1 second'
-   where provider = 'paddle' and provider_event_id = 'evt-worker-checkout-001';
+  if (select status from public.automation_payment_provider_events
+       where provider = 'paddle' and provider_event_id = 'evt-worker-checkout-001') <> 'received' then
+    raise exception 'Durable fact storage must release the short-lived intake lease';
+  end if;
 
   select * into v_claim
     from public.claim_next_automation_payment_event('billing-worker', 120);
@@ -84,9 +84,6 @@ begin
     jsonb_build_object('eventType','subscription.updated',
       'subscription',jsonb_build_object('id','sub-worker-001'))
   ) then raise exception 'Could not store subscription event facts'; end if;
-  update public.automation_payment_provider_events
-     set lease_expires_at = now() - interval '1 second'
-   where provider = 'paddle' and provider_event_id = 'evt-worker-subscription-001';
   if exists (select 1 from public.claim_next_automation_payment_event('billing-worker', 120)) then
     raise exception 'Payment worker must not consume subscription lifecycle events';
   end if;
