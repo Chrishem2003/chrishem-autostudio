@@ -145,7 +145,7 @@ export function candidatesFor(intent: string, limit = 60) {
 
   const capacity = Math.max(3, Math.min(80, Math.floor(limit) || 60));
   const bestOfKind = (kind: NodeKind, fallbackId: string) =>
-    ranked.find(({ def }) => def.kind === kind)?.def ?? NODES[fallbackId]!;
+    ranked.find(({ def, score }) => def.kind === kind && score > 0)?.def ?? NODES[fallbackId]!;
 
   const required = [
     bestOfKind("trigger", "trigger.manual"),
