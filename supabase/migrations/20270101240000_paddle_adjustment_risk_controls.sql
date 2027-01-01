@@ -61,8 +61,14 @@ begin
   if v_event.status <> 'processing' or v_event.lease_owner <> p_worker_id
      or v_event.lease_expires_at <= now() then return false; end if;
 
+  -- Intake has durably stored the allowlisted facts. Release the short
+  -- webhook lease so the dedicated domain worker can claim the event immediately.
   update public.automation_payment_provider_events
-     set normalized_data = p_normalized_data where id = v_event.id;
+     set normalized_data = p_normalized_data,
+         status = 'received',
+         lease_owner = null,
+         lease_expires_at = null
+   where id = v_event.id;
   return true;
 end;
 $$;
