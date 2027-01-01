@@ -19,6 +19,7 @@ import { explainFailure } from "@/lib/assist.functions";
 import { detectConflicts } from "@/lib/conflicts";
 import { cn } from "@/lib/utils";
 import { setPublished } from "@/lib/gallery.functions";
+import { getCustomerBillingSnapshot } from "@/lib/billing.functions";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
@@ -34,7 +35,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
   component: Workspace,
 });
 
-type Section = "automations" | "runs" | "integrations";
+type Section = "automations" | "runs" | "integrations" | "billing";
 
 function healthTone(h: number) {
   return h >= 80 ? "text-primary" : h >= 50 ? "text-foreground" : "text-destructive";
@@ -63,6 +64,7 @@ function Workspace() {
               ["automations", "My Automations"],
               ["runs", "Run History"],
               ["integrations", "Integrations"],
+              ["billing", "Plan & Usage"],
             ] as const
           ).map(([id, label]) => (
             <button key={id} onClick={() => setSection(id)}
@@ -87,6 +89,7 @@ function Workspace() {
         {section === "automations" && <Automations />}
         {section === "runs" && <Runs />}
         {section === "integrations" && <Integrations />}
+        {section === "billing" && <Billing />}
       </main>
     </div>
   );
@@ -275,6 +278,67 @@ function Integrations() {
         </div>
       ))}
     </div>
+    </div>
+  );
+}
+
+
+function Billing() {
+  const load = useServerFn(getCustomerBillingSnapshot);
+  const q = useQuery({ queryKey: ["customer-billing"], queryFn: () => load(), staleTime: 30_000 });
+  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading your plan and usage…</p>;
+  if (q.error) return <div className="rounded-xl border border-destructive/40 p-4 text-sm"><p>Billing information is temporarily unavailable.</p><button onClick={() => q.refetch()} className="mt-2 underline">Try again</button></div>;
+  const snapshot = q.data!;
+  const account = snapshot.account;
+  const usage = snapshot.usage;
+  const credits = account?.available_credits ?? 0;
+  const reserved = account?.reserved_credits ?? 0;
+  const plan = snapshot.plan;
+  const date = (value: string) => new Date(value).toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
+  const money = (minor: number) => minor === 0 ? "Custom / free" : new Intl.NumberFormat(undefined, { style: "currency", currency: "USD" }).format(minor / 100);
+  return (
+    <div className="space-y-5">
+      <section className="rounded-2xl border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Current plan</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold capitalize">{account?.plan_code ?? "Free"}</h2>
+            <p className="mt-1 text-sm text-muted-foreground">{account?.subscription_status?.replace("_", " ") ?? "Account setup pending"} · {plan ? money(plan.monthlyPriceMinor) : "No billing record"}</p>
+          </div>
+          <span className="rounded-full border border-border px-3 py-1 text-xs font-medium capitalize">{account?.subscription_status ?? "not provisioned"}</span>
+        </div>
+        <p className="mt-4 text-xs text-muted-foreground">Billing period: {date(usage.periodStart)} – {date(usage.periodEnd)}</p>
+        <p className="mt-1 text-xs text-muted-foreground">Plan changes and payment collection are not enabled in this dashboard yet. No payment method is charged here.</p>
+      </section>
+
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Available credits</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{credits.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Ready for eligible runs</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Reserved credits</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{reserved.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">Held for in-progress or reviewable work</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Runs this period</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.runs.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">{usage.successfulRuns} successful · {usage.failedRuns} failed</p></div>
+        <div className="rounded-xl border border-border bg-surface p-4"><p className="text-xs text-muted-foreground">Steps processed</p><p className="mt-1 font-display text-2xl font-semibold tabular-nums">{usage.attemptedSteps.toLocaleString()}</p><p className="mt-1 text-xs text-muted-foreground">{usage.successfulSteps} successful steps</p></div>
+      </section>
+
+      {plan && <section className="rounded-xl border border-border bg-surface p-5">
+        <h3 className="font-semibold">Plan capacity</h3>
+        <div className="mt-3 grid gap-3 sm:grid-cols-3">
+          <div><p className="text-xs text-muted-foreground">Active workflows</p><p className="mt-1 text-lg font-semibold">{plan.maxActiveWorkflows.toLocaleString()}</p></div>
+          <div><p className="text-xs text-muted-foreground">Runs per day</p><p className="mt-1 text-lg font-semibold">{plan.maxRunsPerDay.toLocaleString()}</p></div>
+          <div><p className="text-xs text-muted-foreground">Concurrent runs</p><p className="mt-1 text-lg font-semibold">{plan.maxConcurrentRuns.toLocaleString()}</p></div>
+        </div>
+        <p className="mt-3 text-xs text-muted-foreground">These are the configured plan ceilings. Actual capacity is enforced before live workflow actions begin.</p>
+      </section>}
+
+      <section className="rounded-xl border border-border bg-surface p-5">
+        <h3 className="font-semibold">Recent usage</h3>
+        {snapshot.recent.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">No metered workflow runs have been recorded in this billing period yet.</p> : (
+          <div className="mt-3 divide-y divide-border">
+            {snapshot.recent.map((run, index) => <div key={run.createdAt + index} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <div><span className={cn("font-medium capitalize", run.status === "failed" ? "text-destructive" : "text-primary")}>{run.status}</span><span className="ml-2 text-muted-foreground">{run.trigger} · {run.steps} steps</span><p className="mt-1 text-xs text-muted-foreground">{new Date(run.createdAt).toLocaleString()}</p></div>
+              <span className="text-xs text-muted-foreground">{(run.durationMs / 1000).toFixed(1)}s</span>
+            </div>)}
+          </div>
+        )}
+      </section>
     </div>
   );
 }
