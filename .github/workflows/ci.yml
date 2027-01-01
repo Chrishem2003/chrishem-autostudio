@@ -106,3 +106,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101150000_plan_execution_entitlements.sql
       - name: Verify plan execution limits and lease recovery
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/plan_execution_entitlements_smoke.sql
+      - name: Add durable payment provider event inbox
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101160000_payment_provider_event_inbox.sql
+      - name: Verify payment event idempotency, ownership and retry lifecycle
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/payment_provider_event_inbox_smoke.sql
