@@ -7,6 +7,8 @@ declare
   v_initial_period_end timestamptz;
   v_next_period_start timestamptz;
   v_next_period_end timestamptz;
+  v_third_period_start timestamptz;
+  v_third_period_end timestamptz;
   v_claim record;
   v_credits_before bigint;
   v_credits_after bigint;
@@ -158,6 +160,49 @@ begin
   if (select available_credits from public.automation_billing_accounts where user_id = v_user)
      <> v_credits_after then
     raise exception 'Idempotent renewal retry granted credits twice';
+  end if;
+
+  -- Simulate transaction.completed arriving before the matching subscription.updated.
+  v_third_period_start := v_next_period_end;
+  v_third_period_end := v_third_period_start + interval '1 month';
+  if public.claim_automation_payment_event(
+    'paddle', 'evt-renewal-worker-payment-002', 'transaction.completed',
+    now() + interval '4 minutes', repeat('e', 64), 'webhook-intake', 120
+  ) <> 'claimed' then
+    raise exception 'Could not claim out-of-order renewal event';
+  end if;
+  if not public.store_automation_payment_event_facts(
+    'paddle', 'evt-renewal-worker-payment-002', 'webhook-intake',
+    jsonb_build_object(
+      'eventType', 'transaction.completed',
+      'transaction', jsonb_build_object(
+        'id', 'txn-renewal-worker-recurring-002',
+        'merchantReference', null,
+        'amountMinor', '2900',
+        'currency', 'USD',
+        'customerId', 'ctm-renewal-worker-001',
+        'subscriptionId', 'sub-renewal-worker-001'
+      )
+    )
+  ) then
+    raise exception 'Could not store out-of-order renewal facts';
+  end if;
+  select * into v_claim
+    from public.claim_next_automation_renewal_event('renewal-worker-2', 120);
+  if v_claim.provider_event_id <> 'evt-renewal-worker-payment-002' then
+    raise exception 'Out-of-order renewal event was not claimable';
+  end if;
+  if not public.apply_verified_automation_renewal(
+    'evt-renewal-worker-payment-002', 'renewal-worker-2',
+    'txn-renewal-worker-recurring-002', 'sub-renewal-worker-001',
+    'ctm-renewal-worker-001', 2900, 'USD',
+    v_third_period_start, v_third_period_end
+  ) then
+    raise exception 'Renewal arriving before subscription update did not apply';
+  end if;
+  if (select period_ends_at from public.automation_billing_accounts where user_id = v_user)
+     <> v_third_period_end then
+    raise exception 'Out-of-order verified renewal did not advance the paid period';
   end if;
 end
 $$;
