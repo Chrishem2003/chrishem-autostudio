@@ -101,7 +101,23 @@ export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
       usageRows.push(...(page ?? []));
       if (!page || page.length < pageSize) break;
     }
-    const { data: creditRows, error: creditError } = await context.supabase
+    const creditDb = context.supabase as unknown as {
+      from: (table: string) => {
+        select: (columns: string) => {
+          eq: (column: string, value: string) => {
+            eq: (column: string, value: string) => {
+              gte: (column: string, value: string) => {
+                lt: (column: string, value: string) => Promise<{
+                  data: Array<{ credits_delta: number }> | null;
+                  error: { message: string } | null;
+                }>;
+              };
+            };
+          };
+        };
+      };
+    };
+    const { data: creditRows, error: creditError } = await creditDb
       .from("automation_credit_ledger")
       .select("credits_delta")
       .eq("user_id", context.userId)
