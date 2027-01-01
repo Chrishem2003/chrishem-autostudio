@@ -10,7 +10,6 @@ interface Props {
 }
 
 export function RunPanel({ issues, steps, running, onRun, onSelectNode }: Props) {
-  const total = steps.reduce((sum, s) => sum + s.ms, 0);
   return (
     <div className="flex h-full flex-col">
       <div className="flex items-center gap-2 border-b border-border p-3">
@@ -19,10 +18,10 @@ export function RunPanel({ issues, steps, running, onRun, onSelectNode }: Props)
           disabled={running}
           className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
         >
-          {running ? "Running…" : "Test run"}
+          {running ? "Preparing…" : "Preview workflow"}
         </button>
         {steps.length > 0 && !running ? (
-          <span className="ml-auto font-mono text-xs text-muted-foreground">{total} ms</span>
+          <span className="ml-auto font-mono text-xs text-muted-foreground">{steps.length} steps assessed</span>
         ) : null}
       </div>
 
@@ -47,13 +46,14 @@ export function RunPanel({ issues, steps, running, onRun, onSelectNode }: Props)
           </div>
         ) : (
           <p className="mb-3 rounded-md border border-action/40 bg-action/10 px-2.5 py-1.5 text-xs text-action">
-            All checks passed — this flow is ready to go live.
+            Canvas checks passed. Connector verification and deployment gates are reported below; this is not live-readiness approval.
           </p>
         )}
 
-        <p className="mono-label mb-2">Run log</p>
+        <p className="mb-3 rounded-md border border-border bg-card/60 px-2.5 py-2 text-xs text-muted-foreground">Preview only. No provider, AI model, customer endpoint, webhook, or external write is called.</p>
+        <p className="mono-label mb-2">Preview report</p>
         {steps.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No runs yet. Hit “Test run” to walk the flow step by step.</p>
+          <p className="text-xs text-muted-foreground">No preview yet. Select “Preview workflow” to inspect the saved graph and connector readiness.</p>
         ) : (
           <ol className="space-y-1.5">
             {steps.map((s, i) => (
@@ -65,11 +65,11 @@ export function RunPanel({ issues, steps, running, onRun, onSelectNode }: Props)
                   <span
                     className={cn(
                       "size-1.5 rounded-full",
-                      s.status === "ok" ? "bg-action" : s.status === "skipped" ? "bg-muted-foreground" : "bg-destructive",
+                      s.status === "failed" ? "bg-destructive" : "bg-muted-foreground",
                     )}
                   />
                   <span className="font-medium">{s.label}</span>
-                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{s.ms} ms</span>
+                  <span className="ml-auto font-mono text-[10px] text-muted-foreground">{s.status === "preview" ? "PREVIEW" : `${s.ms} ms`}</span>
                 </div>
                 <p className="mt-1 pl-3.5 text-muted-foreground">{s.detail}</p>
               </li>
