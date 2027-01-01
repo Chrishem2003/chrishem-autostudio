@@ -182,9 +182,9 @@ export function insertRecommendedApprovalSteps(
     reason?: string;
   }[],
 ): GovernanceDraftStep[] {
-  const findings = assessWorkflowGovernance({ steps: steps.map(({ defId, name, config }) => ({ defId, name, config })) });
+  const assessment = assessWorkflowGovernance({ steps: steps.map(({ defId, name, config }) => ({ defId, name, config })) });
   const missingApprovalIndexes = new Set(
-    findings
+    assessment.findings
       .filter((finding) => finding.code === "approval_gate_missing")
       .map((finding) => finding.stepIndex),
   );
