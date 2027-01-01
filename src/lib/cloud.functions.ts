@@ -130,7 +130,7 @@ export const saveAutomation = createServerFn({ method: "POST" })
         .maybeSingle();
       if (readErr) throw new Error(readErr.message);
       if (!existing) throw new Error("That flow no longer exists.");
-      if (data.status === "live" || existing.status === "live") {
+      if (data.status === "live" || (data.status === undefined && existing.status === "live")) {
         await assertWorkflowCanGoLive(data.flow, context.userId);
       }
       version = existing.version + 1;
