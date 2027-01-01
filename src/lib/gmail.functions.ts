@@ -29,7 +29,7 @@ export const completeGmailConnect = createServerFn({ method: "POST" })
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { getConnectionForUser, saveConnectionKeyForUser } = await import("./app-user-connections.server");
+    const { saveConnectionKeyForUser } = await import("./app-user-connections.server");
     const { completeGoogleOAuth } = await import("./google-gmail.server");
     const { refreshToken, email } = await completeGoogleOAuth({
       code: data.code,
@@ -46,7 +46,37 @@ export const getGmailStatus = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { getConnectionForUser } = await import("./app-user-connections.server");
     const connection = await getConnectionForUser(context.userId, CONNECTOR);
-    return { connected: !!connection, email: connection?.email ?? null };
+    return { connected: !!connection, email: connection?.email ?? null, verifiedAt: connection?.verifiedAt ?? null };
+  });
+
+export const verifyGmailSendPermission = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { getConnectionForUser, markConnectionUnverified, markConnectionVerified } = await import("./app-user-connections.server");
+    const { sendGoogleGmailVerificationMessage, GoogleOAuthError } = await import("./google-gmail.server");
+    const connection = await getConnectionForUser(context.userId, CONNECTOR);
+    if (!connection?.email) throw new Error("Connect Gmail before requesting a test email.");
+    try {
+      const response = await sendGoogleGmailVerificationMessage(connection.key, connection.email);
+      if (response.status === 401 || response.status === 403) {
+        await response.arrayBuffer().catch(() => undefined);
+        await markConnectionUnverified(context.userId, CONNECTOR);
+        throw new Error("Google rejected the Gmail permission. Reconnect Gmail and try again.");
+      }
+      if (!response.ok) {
+        await response.arrayBuffer().catch(() => undefined);
+        throw new Error(`Google did not accept the test email (HTTP ${response.status}). Try again or reconnect Gmail.`);
+      }
+      await response.arrayBuffer().catch(() => undefined);
+      await markConnectionVerified(context.userId, CONNECTOR);
+      return { ok: true, verifiedAt: new Date().toISOString(), recipient: connection.email };
+    } catch (error) {
+      if (error instanceof GoogleOAuthError && error.reconnectRequired) {
+        await markConnectionUnverified(context.userId, CONNECTOR);
+        throw new Error("Gmail access has expired or been revoked. Reconnect Gmail.");
+      }
+      throw error;
+    }
   });
 
 export const disconnectGmail = createServerFn({ method: "POST" })
