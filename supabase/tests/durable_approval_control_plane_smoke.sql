@@ -56,7 +56,19 @@ begin
   if has_table_privilege('authenticated', 'public.execution_approval_events', 'select') then
     raise exception 'Authenticated role must not read the private approval event ledger';
   end if;
-end $$;
+  if has_table_privilege('service_role', 'public.execution_approval_events', 'update') then
+    raise exception 'Service role must not mutate approval event evidence';
+  end if;
+  begin
+    update public.execution_approval_events
+       set reason = 'tampered'
+     where approval_request_id = '40000000-0000-4000-8000-000000000001';
+    raise exception 'Approval event mutation unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm = 'Approval event mutation unexpectedly succeeded' then raise; end if;
+    if sqlerrm <> 'Approval event evidence is append-only' then raise; end if;
+  end;
+end $;
 
 -- A different signed-in user cannot read or decide this request.
 set role authenticated;
