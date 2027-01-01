@@ -214,7 +214,7 @@ export async function revokeGoogleRefreshToken(storedRefreshToken: string): Prom
 /** Builds the exact, non-user-authored message used to verify Gmail send permission. */
 export function buildGoogleGmailVerificationRaw(accountEmail: string): string {
   const recipient = accountEmail.trim();
-  if (!/^[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+$/.test(recipient)) {
+  if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(recipient)) {
     throw new GoogleOAuthError("The connected Gmail account did not provide a valid address.", 400, true);
   }
   const rawMessage = [
@@ -226,7 +226,7 @@ export function buildGoogleGmailVerificationRaw(accountEmail: string): string {
     "",
     "This is a verification email requested from your AutoStudio Accounts panel.",
     "Your Gmail send permission is working. You can delete this message.",
-  ].join("\\r\\n");
+  ].join("\r\n");
   return Buffer.from(rawMessage, "utf8").toString("base64url");
 }
 
