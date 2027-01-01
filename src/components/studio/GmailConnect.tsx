@@ -86,7 +86,7 @@ export function GmailConnect() {
     try {
       const result = await verify();
       setState(await status());
-      toast.success(`Gmail send permission verified. Test email sent to ${result.recipient}.`);
+      toast.success(`Gmail send permission verified. Google accepted the test email to ${result.recipient}.`);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Gmail verification failed.");
       try { setState(await status()); } catch { /* Keep the last known status visible. */ }
