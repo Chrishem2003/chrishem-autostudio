@@ -1,6 +1,7 @@
 // @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, test } from "bun:test";
 import { candidatesFor, planFromIntent } from "../intent";
+import { getConnectorActionForNode } from "../connector-manifests";
 
 describe("candidatesFor", () => {
   test("always supplies a trigger, action, and output candidate", () => {
@@ -29,7 +30,7 @@ describe("candidatesFor", () => {
     expect(candidates.filter((candidate) => candidate.kind === "trigger")
       .every((candidate) => ["trigger.manual", "trigger.schedule"].includes(candidate.id))).toBe(true);
     expect(candidates.filter((candidate) => candidate.kind === "action")
-      .every((candidate) => ["action.gmail", "action.slack", "action.http"].includes(candidate.id))).toBe(true);
+      .every((candidate) => Boolean(getConnectorActionForNode(candidate.id, candidate.tool)))).toBe(true);
   });
 
   test("does not draft unsupported event triggers as live-ready", () => {
