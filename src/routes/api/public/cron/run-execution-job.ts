@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { createHash } from "node:crypto";
 import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { classifyExecutionOutcome } from "@/lib/execution-outcome";
@@ -66,6 +67,11 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           }
           const workflow = prepared.workflow as unknown as Workflow;
           const plan = prepared.plan;
+          // Hash the exact server-loaded, validated node plan. The digest is persisted
+          // with every checkpoint so a later continuation cannot use a changed flow.
+          const workflowDigest = createHash("sha256")
+            .update(JSON.stringify(plan.nodes))
+            .digest("hex");
 
           // Re-run live capability checks in the worker. The workflow or its
           // credentials may have changed after enqueue, so producer-side preflight
@@ -203,7 +209,35 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
               if (error || !intent) return null;
               return { id: intent.id };
             },
-            persistOutcome: async (intentId, step, outcomeState) => {
+            persistOutcome: async (intentId, step, outcomeState, checkpoint) => {
+              const outputSnapshot = (sanitizeRunOutput({
+                detail: step.detail,
+                outcomeState,
+                ...(step.outputs ? { outputs: step.outputs } : {}),
+              }) ?? null) as never;
+
+              // Successful steps advance the durable cursor and finalize their audit
+              // row in one lease-fenced database transaction. Failed steps retain the
+              // existing audit path and never advance the checkpoint.
+              if (step.status === "success" && checkpoint) {
+                const { data, error } = await supabaseAdmin.rpc(
+                  "persist_execution_step_checkpoint",
+                  {
+                    _job_id: job.id,
+                    _worker_token: job.workerToken,
+                    _run_id: run.id,
+                    _step_log_id: intentId,
+                    _step_index: checkpoint.index,
+                    _node_id: checkpoint.node.id,
+                    _workflow_digest: workflowDigest,
+                    _prior_outputs: checkpoint.priorOutputs as never,
+                    _step_output_snapshot: outputSnapshot,
+                    _duration_ms: Math.max(0, Math.round(step.ms)),
+                  },
+                );
+                return !error && data === true;
+              }
+
               const { error } = await supabaseAdmin
                 .from("run_step_logs")
                 .update({
@@ -213,11 +247,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
                   error_detail: step.status === "failed"
                     ? sanitizeExecutionError(step.detail, "Step failed; inspect the run summary and verify external effects before retrying.")
                     : null,
-                  output_snapshot: (sanitizeRunOutput({
-                    detail: step.detail,
-                    outcomeState,
-                    ...(step.outputs ? { outputs: step.outputs } : {}),
-                  }) ?? null) as never,
+                  output_snapshot: outputSnapshot,
                 })
                 .eq("id", intentId)
                 .eq("run_id", run.id);

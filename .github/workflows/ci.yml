@@ -152,5 +152,7 @@ jobs:
 
       - name: Add durable step checkpoint storage
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101260000_durable_step_checkpoint_storage.sql
+      - name: Allow one checkpoint per execution run attempt
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101261000_allow_checkpoint_per_run_attempt.sql
       - name: Verify atomic step checkpoint persistence and lease fencing
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_step_checkpoint_storage_smoke.sql

@@ -114,3 +114,44 @@ begin
     raise exception 'Authenticated users must not read internal execution checkpoints';
   end if;
 end $$;
+
+-- A second run attempt for the same durable job receives its own checkpoint.
+insert into public.run_logs (id, automation_id, execution_job_id, status)
+values (
+  '30000000-0000-4000-8000-000000000012',
+  '10000000-0000-4000-8000-000000000011',
+  '20000000-0000-4000-8000-000000000011',
+  'running'
+);
+insert into public.run_step_logs (id, run_id, step_index, node_id, status, outcome_state)
+values (
+  '40000000-0000-4000-8000-000000000013',
+  '30000000-0000-4000-8000-000000000012',
+  0, 'step-one', 'running', 'uncertain'
+);
+set role service_role;
+do $$
+declare
+  _saved boolean;
+begin
+  _saved := public.persist_execution_step_checkpoint(
+    '20000000-0000-4000-8000-000000000011',
+    '50000000-0000-4000-8000-000000000011',
+    '30000000-0000-4000-8000-000000000012',
+    '40000000-0000-4000-8000-000000000013',
+    0, 'step-one', repeat('b', 64),
+    '{"step-one":{"accepted":true}}'::jsonb,
+    '{"detail":"Confirmed on retry run","outcomeState":"confirmed"}'::jsonb,
+    90
+  );
+  if not _saved then raise exception 'Second run attempt checkpoint was rejected'; end if;
+end $$;
+reset role;
+
+do $$
+begin
+  if (select count(*) from public.execution_step_checkpoints
+      where execution_job_id = '20000000-0000-4000-8000-000000000011') <> 2 then
+    raise exception 'Expected independent checkpoints for both run attempts';
+  end if;
+end $$;

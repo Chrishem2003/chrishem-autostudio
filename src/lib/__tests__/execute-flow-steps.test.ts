@@ -268,4 +268,29 @@ describe("shared flow-step engine", () => {
       resume: { nextStepIndex: 2, priorOutputs: { "step-1": { response: { nested: true } } } },
     }))).rejects.toThrow(/unsafe prior-step output/i);
   });
+  it("passes the ordered sanitized output snapshot to durable outcome persistence", async () => {
+    const checkpoints = [];
+    const source = { ...nodes[1], defId: "action.http", config: {} };
+    const target = { ...nodes[2], defId: "action.gmail", config: {} };
+    const result = await executeFlowSteps(baseInput({
+      nodes: [nodes[0], source, target],
+      execute: async ({ node }) => ({
+        nodeId: node.id,
+        label: node.name,
+        status: "success",
+        ms: 1,
+        detail: "ok",
+        ...(node.id === "step-1" ? { outputs: { httpStatus: 201, privateField: "should-be-filtered" } } : {}),
+      }),
+      persistOutcome: async (_id, step, _outcome, checkpoint) => {
+        checkpoints.push({ stepId: checkpoint.node.id, index: checkpoint.index, priorOutputs: checkpoint.priorOutputs });
+        return true;
+      },
+    }));
+    expect(result.failed).toBe(false);
+    expect(checkpoints.map((item) => item.index)).toEqual([0, 1, 2]);
+    expect(checkpoints[1].priorOutputs["step-1"]).toEqual({ httpStatus: 201 });
+    expect(checkpoints[2].priorOutputs["step-1"]).toEqual({ httpStatus: 201 });
+  });
+
 });

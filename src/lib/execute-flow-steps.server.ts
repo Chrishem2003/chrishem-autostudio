@@ -18,7 +18,7 @@ export interface ExecuteFlowStepsInput {
   maxRuntimeMs: number;
   execute?: typeof executeStep;
   persistIntent: (node: WorkflowNode, index: number) => Promise<StepIntent | null>;
-  persistOutcome: (intentId: string, step: ExecutedStep, outcomeState: ReturnType<typeof classifyExecutionOutcome>) => Promise<boolean>;
+  persistOutcome: (intentId: string, step: ExecutedStep, outcomeState: ReturnType<typeof classifyExecutionOutcome>, checkpoint?: { node: WorkflowNode; index: number; priorOutputs: Record<string, SafeStepOutput> }) => Promise<boolean>;
   onUnexpectedError?: (node: WorkflowNode, error: unknown) => void;
   onPersistenceError?: (stage: "intent" | "outcome", node: WorkflowNode) => void;
 }
@@ -117,8 +117,17 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
 
     step = sanitizeStepOutputs(node, step);
     const outcomeState = classifyExecutionOutcome(step.status, step.detail);
+    const checkpointOutputs = step.status === "success" && step.outputs
+      ? { ...priorOutputs, [node.id]: step.outputs }
+      : priorOutputs;
     let persisted = false;
-    try { persisted = await input.persistOutcome(intent.id, step, outcomeState); } catch { persisted = false; }
+    try {
+      persisted = await input.persistOutcome(intent.id, step, outcomeState, {
+        node,
+        index,
+        priorOutputs: checkpointOutputs,
+      });
+    } catch { persisted = false; }
     if (!persisted) {
       input.onPersistenceError?.("outcome", node);
       steps.push({ ...step, status: "failed", detail: "The step outcome could not be safely recorded. Verify external effects before retrying." });

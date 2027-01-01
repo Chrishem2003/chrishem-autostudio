@@ -627,6 +627,21 @@ export type Database = {
         Args: { p_user_id: string; p_reservation_id: string; p_actual_credits: number; p_confirmed_no_side_effects: boolean; p_resolution_key: string };
         Returns: boolean;
       };
+      persist_execution_step_checkpoint: {
+        Args: {
+          _job_id: string;
+          _worker_token: string;
+          _run_id: string;
+          _step_log_id: string;
+          _step_index: number;
+          _node_id: string;
+          _workflow_digest: string;
+          _prior_outputs: Json;
+          _step_output_snapshot: Json;
+          _duration_ms: number;
+        };
+        Returns: boolean;
+      };
     }
     Enums: {
       automation_status: "draft" | "live" | "paused"

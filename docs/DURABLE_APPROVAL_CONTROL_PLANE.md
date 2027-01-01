@@ -34,3 +34,11 @@ This schema is not permission to execute the next workflow step. The current que
 - The event ledger is not directly readable or writable by browser roles.
 - Trigger functions are not executable RPC endpoints.
 - No hosted migration or production change is performed by this PR.
+
+## Checkpoint persistence progress
+
+The worker now records every confirmed successful step through the lease-fenced checkpoint RPC. The RPC finalizes the step audit row and advances the cursor atomically, and stores the server-loaded workflow plan digest with bounded, sanitized prior-step outputs. A failed or uncertain step does not advance the cursor. A stale worker token is rejected.
+
+This is durable evidence, not a live resume implementation. The queue worker still creates a new run and does not load or consume a checkpoint on retry. Expired queue leases continue to enter manual review. No approval decision wakes a worker, and approval-gated live workflows remain disabled.
+
+Before enabling continuation, the next work must add stable per-step idempotency keys and provider receipts, bind approval to the exact action digest and checkpoint version, atomically claim a single continuation, and revalidate entitlements and connector authorization. Where a provider lacks idempotency or outcome lookup, uncertain effects must stay in manual reconciliation rather than being retried.
