@@ -98,3 +98,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101130000_automation_credit_reservations.sql
       - name: Verify credit reservation, settlement and release
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/automation_credit_reservations_smoke.sql
+      - name: Provision billing accounts and reconciliation lifecycle
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101140000_billing_account_provisioning_reconciliation.sql
+      - name: Verify billing account provisioning and stale reservation reconciliation
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/billing_account_reconciliation_smoke.sql
