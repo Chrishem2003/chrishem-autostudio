@@ -84,6 +84,32 @@ begin
      <> 'processed' then
     raise exception 'Lifecycle event was not atomically completed';
   end if;
+
+  -- Recurring Paddle transaction events have a subscription id but no checkout
+  -- merchant reference; the first-checkout worker must leave them for renewal accounting.
+  if public.claim_automation_payment_event(
+    'paddle', 'evt-lifecycle-worker-renewal-001', 'transaction.completed', now(),
+    repeat('d', 64), 'webhook-intake', 120
+  ) <> 'claimed' then
+    raise exception 'Could not create recurring transaction event';
+  end if;
+  if not public.store_automation_payment_event_facts(
+    'paddle', 'evt-lifecycle-worker-renewal-001', 'webhook-intake',
+    jsonb_build_object(
+      'eventType', 'transaction.completed',
+      'transaction', jsonb_build_object(
+        'id', 'txn-lifecycle-worker-renewal-001',
+        'subscriptionId', 'sub-lifecycle-worker-001',
+        'merchantReference', null,
+        'currency', 'USD'
+      )
+    )
+  ) then
+    raise exception 'Could not persist recurring transaction facts';
+  end if;
+  if exists (select 1 from public.claim_next_automation_payment_event('payment-worker', 120)) then
+    raise exception 'Initial checkout worker must not claim Paddle recurring transactions';
+  end if;
 end
 $$;
 
