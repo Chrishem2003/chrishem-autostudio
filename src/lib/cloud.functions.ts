@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertClientRunRecordIsDryRun } from "@/lib/client-run-record-policy";
 import { sanitizeRunOutput } from "@/lib/run-output-sanitizer";
+import { validateWorkflowActivationShape } from "@/lib/workflow-activation";
 
 /**
  * Cloud persistence for the studio. Every save writes an immutable version row
@@ -29,6 +30,24 @@ const workflowSchema = z.object({
 });
 
 export type CloudWorkflow = z.infer<typeof workflowSchema>;
+
+async function assertWorkflowCanGoLive(flow: CloudWorkflow, userId: string): Promise<void> {
+  const shapeIssues = validateWorkflowActivationShape(flow);
+  if (shapeIssues.length) {
+    throw new Error(`Cannot activate this workflow: ${shapeIssues.join(" ")}`);
+  }
+  const { livePreflightError } = await import("@/lib/execute-step.server");
+  const results = await Promise.all(flow.nodes.map(async (node) => ({
+    name: node.name,
+    error: await livePreflightError(node, userId),
+  })));
+  const blocked = results.filter((item) => item.error);
+  if (blocked.length) {
+    const details = blocked.slice(0, 8).map((item) => `${item.name}: ${item.error}`);
+    const remainder = blocked.length > details.length ? ` And ${blocked.length - details.length} more step(s) need attention.` : "";
+    throw new Error(`Cannot activate this workflow. ${details.join(" ")}${remainder}`);
+  }
+}
 
 export interface CloudAutomation {
   id: string;
@@ -105,14 +124,17 @@ export const saveAutomation = createServerFn({ method: "POST" })
     if (automationId) {
       const { data: existing, error: readErr } = await context.supabase
         .from("automations")
-        .select("version")
+        .select("version, status")
         .eq("id", automationId)
         .eq("user_id", context.userId)
         .maybeSingle();
       if (readErr) throw new Error(readErr.message);
       if (!existing) throw new Error("That flow no longer exists.");
+      if (data.status === "live" || (data.status === undefined && existing.status === "live")) {
+        await assertWorkflowCanGoLive(data.flow, context.userId);
+      }
       version = existing.version + 1;
-      const { error } = await context.supabase
+      const { data: updated, error } = await context.supabase
         .from("automations")
         .update({
           name: data.flow.name,
@@ -123,9 +145,14 @@ export const saveAutomation = createServerFn({ method: "POST" })
           flow_json: flow,
         })
         .eq("id", automationId)
-        .eq("user_id", context.userId);
+        .eq("user_id", context.userId)
+        .eq("version", existing.version)
+        .select("id")
+        .maybeSingle();
       if (error) throw new Error(error.message);
+      if (!updated) throw new Error("This workflow changed while it was being saved. Refresh and try again.");
     } else {
+      if (data.status === "live") await assertWorkflowCanGoLive(data.flow, context.userId);
       const { data: created, error } = await context.supabase
         .from("automations")
         .insert({
@@ -172,12 +199,29 @@ export const setAutomationStatus = createServerFn({ method: "POST" })
       .parse(input),
   )
   .handler(async ({ context, data }) => {
-    const { error } = await context.supabase
+    const { data: automation, error: readError } = await context.supabase
+      .from("automations")
+      .select("id, version, flow_json")
+      .eq("id", data.automationId)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (readError) throw new Error("Could not verify automation ownership and load its saved workflow.");
+    if (!automation) throw new Error("Automation not found.");
+    if (data.status === "live") {
+      const parsed = workflowSchema.safeParse(automation.flow_json);
+      if (!parsed.success) throw new Error("This saved workflow is invalid. Reopen and save it before activation.");
+      await assertWorkflowCanGoLive(parsed.data, context.userId);
+    }
+    const { data: updated, error } = await context.supabase
       .from("automations")
       .update({ status: data.status })
       .eq("id", data.automationId)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .eq("version", automation.version)
+      .select("id")
+      .maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("The workflow changed while activation was being checked. Refresh and try again.");
     return { ok: true };
   });
 
@@ -222,7 +266,7 @@ export const restoreVersion = createServerFn({ method: "POST" })
     z.object({ automationId: z.string().uuid(), versionNumber: z.number().int().positive() }).parse(input),
   )
   .handler(async ({ context, data }) => {
-    const { data: ownedAutomation, error: ownershipError } = await context.supabase.from("automations").select("id, version").eq("id", data.automationId).eq("user_id", context.userId).maybeSingle();
+    const { data: ownedAutomation, error: ownershipError } = await context.supabase.from("automations").select("id, version, status").eq("id", data.automationId).eq("user_id", context.userId).maybeSingle();
     if (ownershipError) throw new Error("Could not verify automation ownership.");
     if (!ownedAutomation) throw new Error("Automation not found.");
     const { data: snapshot, error } = await context.supabase
@@ -233,23 +277,24 @@ export const restoreVersion = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!snapshot) throw new Error("That saved version is gone.");
+    if (ownedAutomation.status === "live") {
+      const parsed = workflowSchema.safeParse(snapshot.flow_json);
+      if (!parsed.success) throw new Error("That version is invalid and cannot replace a live workflow.");
+      await assertWorkflowCanGoLive(parsed.data, context.userId);
+    }
 
-    const { data: current, error: curErr } = await context.supabase
-      .from("automations")
-      .select("version")
-      .eq("id", data.automationId)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (curErr) throw new Error(curErr.message);
-    if (!current) throw new Error("Automation not found.");
-    const nextVersion = current.version + 1;
-
-    const { error: upErr } = await context.supabase
+    const nextVersion = ownedAutomation.version + 1;
+    const { data: restored, error: upErr } = await context.supabase
       .from("automations")
       .update({ flow_json: snapshot.flow_json, version: nextVersion })
       .eq("id", data.automationId)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .eq("version", ownedAutomation.version)
+      .eq("status", ownedAutomation.status)
+      .select("id")
+      .maybeSingle();
     if (upErr) throw new Error(upErr.message);
+    if (!restored) throw new Error("The workflow changed while its saved version was being restored. Refresh and try again.");
 
     const { error: insErr } = await context.supabase.from("automation_versions").insert({
       automation_id: data.automationId,
