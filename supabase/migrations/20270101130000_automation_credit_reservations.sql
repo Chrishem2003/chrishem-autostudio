@@ -256,7 +256,10 @@ set search_path = pg_catalog, public
 as $$
 begin
   if pg_trigger_depth() > 1 then
-    return case when tg_op = 'DELETE' then old else new end;
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
   end if;
   raise exception 'Automation credit ledger is append-only' using errcode = '55000';
 end;
