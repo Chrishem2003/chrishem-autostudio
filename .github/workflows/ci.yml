@@ -110,3 +110,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101160000_payment_provider_event_inbox.sql
       - name: Verify payment event idempotency, ownership and retry lifecycle
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/payment_provider_event_inbox_smoke.sql
+      - name: Apply verified payment activation and credit grant migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101170000_verified_payment_entitlements.sql
+      - name: Verify payment activation, amount matching and idempotent credit grants
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/verified_payment_entitlements_smoke.sql
