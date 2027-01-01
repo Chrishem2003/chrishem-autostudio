@@ -1,0 +1,95 @@
+-- Route failed recurring Paddle transactions through the authoritative subscription
+-- reconciler. Without this, transaction.past_due events remain queued forever:
+-- the payment worker only claims completed charges and the subscription worker
+-- previously only claimed subscription.* notifications.
+
+create or replace function public.claim_next_automation_subscription_event(
+  p_worker_id text,
+  p_lease_seconds integer default 120
+) returns table (
+  provider text,
+  provider_event_id text,
+  event_type text,
+  provider_created_at timestamptz,
+  normalized_data jsonb,
+  provider_subscription_id text,
+  provider_customer_id text,
+  plan_code text,
+  current_period_started_at timestamptz,
+  current_period_ends_at timestamptz
+)
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_event public.automation_payment_provider_events%rowtype;
+  v_subscription public.automation_provider_subscriptions%rowtype;
+  v_subscription_id text;
+begin
+  if p_worker_id is null or length(p_worker_id) not between 1 and 120
+     or p_lease_seconds is null or p_lease_seconds not between 15 and 600 then
+    raise exception 'Invalid subscription worker lease' using errcode = '22023';
+  end if;
+
+  select e.* into v_event
+    from public.automation_payment_provider_events e
+   where e.provider = 'paddle'
+     and (
+       (e.event_type like 'subscription.%'
+         and e.normalized_data #>> '{subscription,id}' is not null)
+       or
+       (e.event_type = 'transaction.past_due'
+         and e.normalized_data #>> '{transaction,subscriptionId}' is not null)
+     )
+     and (
+       e.status = 'received'
+       or (e.status = 'processing' and e.lease_expires_at <= now())
+     )
+   order by e.received_at asc, e.id asc
+   for update skip locked
+   limit 1;
+
+  if not found then return; end if;
+
+  v_subscription_id := case
+    when v_event.event_type = 'transaction.past_due'
+      then v_event.normalized_data #>> '{transaction,subscriptionId}'
+    else v_event.normalized_data #>> '{subscription,id}'
+  end;
+
+  select s.* into v_subscription
+    from public.automation_provider_subscriptions s
+   where s.provider = 'paddle'
+     and s.provider_subscription_id = v_subscription_id;
+
+  update public.automation_payment_provider_events e
+     set status = 'processing',
+         attempt_count = e.attempt_count + 1,
+         lease_owner = p_worker_id,
+         lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+         last_error_code = null
+   where e.id = v_event.id
+   returning e.* into v_event;
+
+  return query select
+    v_event.provider,
+    v_event.provider_event_id,
+    v_event.event_type,
+    v_event.provider_created_at,
+    v_event.normalized_data,
+    v_subscription_id,
+    v_subscription.provider_customer_id,
+    v_subscription.plan_code,
+    v_subscription.current_period_started_at,
+    v_subscription.current_period_ends_at;
+end;
+$$;
+
+revoke all on function public.claim_next_automation_subscription_event(text, integer)
+  from public, anon, authenticated;
+grant execute on function public.claim_next_automation_subscription_event(text, integer)
+  to service_role;
+
+comment on function public.claim_next_automation_subscription_event(text, integer) is
+  'Claims Paddle subscription lifecycle events and transaction.past_due signals with lease fencing. Worker must re-read subscription state from Paddle before applying it.';
