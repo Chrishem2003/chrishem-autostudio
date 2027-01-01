@@ -134,7 +134,7 @@ function seedConfig(def: NodeDef, intent: string): Record<string, string> {
  */
 export function candidatesFor(intent: string, limit = 60) {
   const words = tokens(intent);
-  const ranked = Object.values(NODES)
+  const ranked = plannerNodes()
     .map((def) => ({ def, score: scoreDef(def, words) }))
     .sort((a, b) => b.score - a.score);
 
