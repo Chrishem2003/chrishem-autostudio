@@ -14,8 +14,8 @@ begin
          period_ends_at = date_trunc('month', now()) + interval '1 month'
    where user_id = v_user;
 
-  insert into public.automations(id, user_id, name, status, flow_json)
-  values (v_automation, v_user, 'Entitlement smoke workflow', 'live', '{}'::jsonb);
+  insert into public.automations(id, user_id, status)
+  values (v_automation, v_user, 'live');
 
   v_claimed := public.claim_automation_execution_entitlement(v_user, v_automation, v_job_1);
   if not v_claimed then raise exception 'first free execution slot should be granted'; end if;
