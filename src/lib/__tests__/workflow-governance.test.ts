@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, test } from "bun:test";
-import { assessWorkflowGovernance } from "../workflow-governance";
+import { assessWorkflowGovernance, insertRecommendedApprovalSteps } from "../workflow-governance";
 
 describe("assessWorkflowGovernance", () => {
   test("estimates credits only for billable external actions", () => {
@@ -62,5 +62,54 @@ describe("assessWorkflowGovernance", () => {
     ] });
     expect(result.findings).toHaveLength(0);
     expect(result.requiresHumanApproval).toBe(false);
+  });
+});
+
+
+describe("insertRecommendedApprovalSteps", () => {
+  test("inserts one approval before the first risky action and preserves the draft", () => {
+    const original = [
+      { defId: "trigger.manual", name: "Manual", config: {}, reason: "Start" },
+      { defId: "action.gmail", name: "Send email", config: { to: "ops@example.com" }, reason: "Notify" },
+      { defId: "action.slack", name: "Post update", config: { channel: "#ops" }, reason: "Inform" },
+    ];
+    const result = insertRecommendedApprovalSteps(original);
+    expect(result.map((step) => step.defId)).toEqual([
+      "trigger.manual",
+      "logic.approval",
+      "action.gmail",
+      "action.slack",
+    ]);
+    expect(result[2]?.config).toEqual({ to: "ops@example.com" });
+    expect(result[3]?.config).toEqual({ channel: "#ops" });
+    expect(result[1]?.reason).toContain("safety gate");
+  });
+
+  test("does not duplicate an approval already placed before risky actions", () => {
+    const result = insertRecommendedApprovalSteps([
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: {} },
+      { defId: "action.gmail", name: "Send email", config: {} },
+    ]);
+    expect(result.filter((step) => step.defId === "logic.approval")).toHaveLength(1);
+  });
+
+  test("leaves internal-only drafts unchanged", () => {
+    const original = [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.filter", name: "Filter", config: {} },
+      { defId: "output.report", name: "Report", config: {} },
+    ];
+    expect(insertRecommendedApprovalSteps(original).map((step) => step.defId)).toEqual(original.map((step) => step.defId));
+  });
+
+  test("is idempotent when applied repeatedly", () => {
+    const original = [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "action.gmail", name: "Send email", config: {} },
+    ];
+    const once = insertRecommendedApprovalSteps(original);
+    const twice = insertRecommendedApprovalSteps(once);
+    expect(twice.map((step) => step.defId)).toEqual(once.map((step) => step.defId));
   });
 });
