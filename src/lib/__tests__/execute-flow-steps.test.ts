@@ -227,4 +227,45 @@ describe("shared flow-step engine", () => {
     expect(result.failed).toBe(false);
   });
 
+
+  it("resumes at the next step without replaying completed actions", async () => {
+    const executed = [];
+    const source = { ...nodes[1], defId: "action.http", config: {} };
+    const target = { ...nodes[2], defId: "action.gmail", config: { subject: "Status {{steps.step-1.httpStatus}}" } };
+    const result = await executeFlowSteps(baseInput({
+      nodes: [nodes[0], source, target],
+      resume: { nextStepIndex: 2, priorOutputs: { "step-1": { httpStatus: 201 } } },
+      execute: async ({ node }) => {
+        executed.push(node.id);
+        return { nodeId: node.id, label: node.name, status: "success", ms: 1, detail: "ok" };
+      },
+    }));
+    expect(result.failed).toBe(false);
+    expect(executed).toEqual(["step-2"]);
+    expect(result.steps).toHaveLength(1);
+  });
+
+  it("rejects checkpoint outputs belonging to a future step", async () => {
+    await expect(executeFlowSteps(baseInput({
+      resume: { nextStepIndex: 1, priorOutputs: { "step-2": { httpStatus: 201 } } },
+    }))).rejects.toThrow(/has not completed/i);
+  });
+
+  it("rejects invalid continuation cursors before executing any action", async () => {
+    let executions = 0;
+    await expect(executeFlowSteps(baseInput({
+      resume: { nextStepIndex: 99, priorOutputs: {} },
+      execute: async ({ node }) => {
+        executions++;
+        return { nodeId: node.id, label: node.name, status: "success", ms: 1, detail: "unexpected" };
+      },
+    }))).rejects.toThrow(/invalid next-step index/i);
+    expect(executions).toBe(0);
+  });
+
+  it("rejects non-scalar or oversized checkpoint output values", async () => {
+    await expect(executeFlowSteps(baseInput({
+      resume: { nextStepIndex: 2, priorOutputs: { "step-1": { response: { nested: true } } } },
+    }))).rejects.toThrow(/unsafe prior-step output/i);
+  });
 });
