@@ -77,7 +77,7 @@ export function planFromIntent(intent: string, vertical?: string): Plan {
   };
 
   for (const h of HINTS) if (h.test.test(intent.toLowerCase())) add(h.defId, h.reason);
-  if (/\b(approv|sign-?off|review by)\b/i.test(intent)) {
+  if (/\b(approval|approve|approving|approver|sign-?off|review by)\b/i.test(intent)) {
     notes.push("Human approval is not yet a durable live execution step. This draft does not insert a decorative approval node; sensitive actions must remain disabled until persisted reviewer decisions and resume controls are implemented.");
   }
   if (/\b(wait|delay|after \d+)\b/i.test(intent)) {
