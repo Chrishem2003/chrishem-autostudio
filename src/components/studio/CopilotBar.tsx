@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useAuth } from "@/hooks/use-auth";
 import { useServerFn } from "@tanstack/react-start";
 import { composeFlow } from "@/lib/copilot.functions";
 import { candidatesFor, nextPlanClarification, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
@@ -23,6 +24,7 @@ const EXAMPLES = [
 ];
 
 export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: Props) {
+  const { user } = useAuth();
   const [intent, setIntent] = useState("");
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
@@ -31,8 +33,12 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
   const run = async (text: string) => {
     const value = text.trim();
     if (value.length < 3 || busy) return;
-    setBusy(true);
     const fallback = planFromIntent(value, vertical);
+    if (!user) {
+      setPlan({ ...fallback, notes: [...fallback.notes, "Sign in to use AI-assisted composition. You can still create and edit this draft with the offline planner."] });
+      return;
+    }
+    setBusy(true);
     try {
       const res = await compose({ data: { intent: value, vertical, candidates: candidatesFor(value) } });
       if (res.ok && res.defIds.length) {
