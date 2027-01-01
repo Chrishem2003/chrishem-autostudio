@@ -3,7 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 const AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
-const PROFILE_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/profile";
+const PROFILE_ENDPOINT = "https://www.googleapis.com/oauth2/v2/userinfo";
 const SEND_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
@@ -128,11 +128,11 @@ async function readGoogleProfile(accessToken: string): Promise<string> {
     headers: { authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(15_000),
   });
-  const payload = (await response.json().catch(() => null)) as { emailAddress?: unknown } | null;
-  if (!response.ok || typeof payload?.emailAddress !== "string") {
+  const payload = (await response.json().catch(() => null)) as { email?: unknown } | null;
+  if (!response.ok || typeof payload?.email !== "string") {
     throw new GoogleOAuthError("Google did not return the connected account email.", response.status || 502, response.status === 401 || response.status === 403);
   }
-  return payload.emailAddress;
+  return payload.email;
 }
 
 export async function completeGoogleOAuth(input: {
