@@ -356,8 +356,8 @@ export function Studio({ embedded = false, initialVertical, initialTemplate }: P
           setRunning(false);
           setRunningId(null);
           const failed = result.filter((item) => item.status === "failed").length;
-          if (failed) toast.error(`Test run finished with ${failed} failed step${failed > 1 ? "s" : ""}.`);
-          else toast.success("Test run completed. No external actions were taken.");
+          if (failed) toast.error(`Preview found ${failed} issue${failed > 1 ? "s" : ""}.`);
+          else toast.success("Preview completed. No external actions were taken.");
           if (signedIn && active.cloudId) {
             recordRunFn({
               data: {
