@@ -71,7 +71,7 @@ export function workflowFromTemplate(templateId: string): Workflow {
 }
 
 export function blankWorkflow(vertical = VERTICALS[0]!.id): Workflow {
-  const trigger = makeNode("trigger.webhook", 100, 140);
+  const trigger = makeNode("trigger.manual", 100, 140);
   return {
     id: uid("wf"),
     name: "Untitled flow",

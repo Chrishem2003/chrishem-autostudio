@@ -33,6 +33,22 @@ describe("candidatesFor", () => {
       .every((candidate) => Boolean(getConnectorActionForNode(candidate.id, candidate.tool)))).toBe(true);
   });
 
+
+  test("does not insert unsupported approval or durable wait nodes", () => {
+    const approval = planFromIntent("when a customer asks for a refund, get manager approval then send an email");
+    expect(approval.steps.some((step) => step.defId === "logic.approval")).toBe(false);
+    expect(approval.notes.some((note) => note.includes("Human approval is not yet a durable live execution step"))).toBe(true);
+
+    const delayed = planFromIntent("wait 30 minutes then send an email");
+    expect(delayed.steps.some((step) => step.defId === "logic.delay")).toBe(false);
+    expect(delayed.notes.some((note) => note.includes("Durable wait/resume is not yet implemented"))).toBe(true);
+  });
+
+  test("uses a supported manual trigger as the fallback candidate", () => {
+    const candidates = candidatesFor("do something unusual with a custom system");
+    expect(candidates.find((candidate) => candidate.kind === "trigger")?.id).toBe("trigger.manual");
+  });
+
   test("does not draft unsupported event triggers as live-ready", () => {
     const plan = planFromIntent("when a Notion page changes, create a task and send an email");
     expect(plan.steps.some((step) => ["trigger.notion", "trigger.email", "trigger.webhook"].includes(step.defId))).toBe(false);
