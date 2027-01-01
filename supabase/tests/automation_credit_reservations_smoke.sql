@@ -10,9 +10,10 @@ declare
   mutation_rejected boolean := false;
 begin
   insert into auth.users(id) values (v_user);
-  insert into public.automation_billing_accounts(
-    user_id, plan_code, subscription_status, available_credits
-  ) values (v_user, 'pro', 'active', 100);
+  update public.automation_billing_accounts
+     set plan_code = 'pro', subscription_status = 'active', available_credits = 100
+   where user_id = v_user;
+  if not found then raise exception 'signup did not provision billing account'; end if;
 
   v_reservation := public.reserve_automation_credits(v_user, 'ci-reserve-0001', 10);
   v_retry := public.reserve_automation_credits(v_user, 'ci-reserve-0001', 10);
