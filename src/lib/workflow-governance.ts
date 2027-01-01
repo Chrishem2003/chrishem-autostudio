@@ -49,13 +49,13 @@ export function assessWorkflowGovernance(plan: {
   for (let stepIndex = 0; stepIndex < plan.steps.length; stepIndex += 1) {
     const step = plan.steps[stepIndex]!;
     const def = NODES[step.defId];
+    const isWebhookOutput = step.defId === "output.webhook";
     const isExternalAction = step.defId.startsWith("action.") ||
-      (step.defId.startsWith("app.") && step.defId.includes(".create."));
+      (step.defId.startsWith("app.") && step.defId.includes(".create.")) || isWebhookOutput;
     if (isExternalAction) {
       externalActions += 1;
       estimatedCredits += 1;
     }
-    if (step.defId === "output.webhook") estimatedCredits += 1;
 
     if (!isExternalAction) continue;
 
@@ -65,6 +65,7 @@ export function assessWorkflowGovernance(plan: {
       (step.defId === "action.http" && method === "DELETE");
     const financial = /invoice|payment|payout|refund|charge/.test(id);
     const communication = /email|gmail|slack|sms|whatsapp|message/.test(id);
+    const externalDataTransfer = isWebhookOutput;
     const mutatingHttp = step.defId === "action.http" && ["POST", "PUT", "PATCH", "DELETE"].includes(method);
     const approvalBefore = approvalIndexes.some((index) => index < stepIndex);
     let stepRequiresApproval = false;
@@ -91,6 +92,17 @@ export function assessWorkflowGovernance(plan: {
         "Financial side effect",
         `${step.name} may create or alter a financial obligation or transaction.`,
         "Require an authorized person to review the amount, recipient, currency, and idempotency before activation.",
+      );
+    } else if (externalDataTransfer) {
+      stepRequiresApproval = true;
+      requiresHumanApproval = true;
+      add(
+        stepIndex,
+        "external_data_transfer",
+        "high",
+        "Data sent to an external endpoint",
+        "This step sends workflow data outside AutoStudio to a configured webhook destination.",
+        "Review the destination, authentication, and exact fields shared. Add a human approval step before activation.",
       );
     } else if (communication) {
       stepRequiresApproval = true;
