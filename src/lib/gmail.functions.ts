@@ -31,13 +31,11 @@ export const completeGmailConnect = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { getConnectionForUser, saveConnectionKeyForUser } = await import("./app-user-connections.server");
     const { completeGoogleOAuth } = await import("./google-gmail.server");
-    const existing = await getConnectionForUser(context.userId, CONNECTOR);
     const { refreshToken, email } = await completeGoogleOAuth({
       code: data.code,
       state: data.state,
       userId: context.userId,
       redirectUri: gmailRedirectUri(getRequest()),
-      existingRefreshToken: existing?.key,
     });
     await saveConnectionKeyForUser(context.userId, CONNECTOR, refreshToken, email);
     return { ok: true, email };
