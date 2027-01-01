@@ -39,7 +39,7 @@ function minorUnitDigits(currency: string): number {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency,
-    }).resolvedOptions().maximumFractionDigits;
+    }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
     throw new Error("Provider returned an unsupported currency.");
   }
