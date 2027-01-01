@@ -100,7 +100,19 @@ The migration `supabase/migrations/20270101110000_workflow_usage_ledger.sql` add
 
 Do not convert these units into customer charges until plan entitlements, provider-cost attribution, refunds/adjustments, and billing reconciliation have been reviewed and separately approved.
 
-## 7. Rollback
+## 7. Connector credential encryption checks
+
+The server-side connector credential store uses AES-256-GCM. Before enabling a connector in a staging environment:
+
+- [ ] Confirm `APP_USER_CONNECTION_KEY_SECRET` is provisioned as canonical base64 encoding of exactly 32 random bytes.
+- [ ] Confirm encrypted credential round-trip works with the deployed key before accepting real account connections.
+- [ ] Confirm missing, malformed, wrong-sized, rotated, or mismatched keys fail closed.
+- [ ] Confirm tampered or malformed ciphertext is rejected and never returned to browser clients or logs.
+- [ ] Treat key rotation as a planned credential migration: preserve access to the old key until all records are safely re-encrypted or users have reconnected.
+
+Do not replace a production encryption key or rotate existing credentials as part of this staging-only change.
+
+## 8. Rollback
 
 To stop queue processing safely:
 
