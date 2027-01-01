@@ -103,7 +103,40 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
 
           let activeRunId: string | null = null;
           let runStartedMs = Date.now();
+          let entitlementClaimed = false;
           try {
+          const { data: entitlementAllowed, error: entitlementError } = await supabaseAdmin.rpc(
+            "claim_automation_execution_entitlement",
+            { p_user_id: automation.user_id, p_automation_id: automation.id, p_job_id: job.id },
+          );
+          if (entitlementError) {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: "Execution entitlement could not be verified; no workflow actions were started.",
+              retryable: true,
+            };
+          }
+          if (entitlementAllowed !== true) {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: "This account has reached its plan execution limit or needs an active subscription.",
+              retryable: false,
+            };
+          }
+          entitlementClaimed = true;
+
+          const heartbeat = async (): Promise<boolean> => {
+            const leaseAlive = await context.heartbeat();
+            if (!leaseAlive) return false;
+            const { data, error } = await supabaseAdmin.rpc(
+              "heartbeat_automation_execution_entitlement",
+              { p_user_id: automation.user_id, p_job_id: job.id },
+            );
+            return !error && data === true;
+          };
+
           const started = Date.now();
           runStartedMs = started;
           const startedAt = new Date(started).toISOString();
@@ -144,14 +177,14 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             startedAtMs: started,
             maxRuntimeMs: MAX_JOB_RUNTIME_MS,
             execute: async (args) => {
-              const alive = await context.heartbeat();
+              const alive = await heartbeat();
               if (!alive) {
                 throw new Error("Execution lease was lost; stop before starting another external action.");
               }
               return executeStep(args);
             },
             persistIntent: async (node, index) => {
-              const alive = await context.heartbeat();
+              const alive = await heartbeat();
               if (!alive) return null;
               const { data: intent, error } = await supabaseAdmin
                 .from("run_step_logs")
@@ -304,6 +337,19 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             }
             throw executionError;
           } finally {
+            if (entitlementClaimed) {
+              const { error: entitlementFinishError } = await supabaseAdmin.rpc(
+                "finish_automation_execution_entitlement",
+                { p_user_id: automation.user_id, p_job_id: job.id },
+              );
+              if (entitlementFinishError) {
+                console.error("[AutoStudio queue worker] Execution entitlement finalization failed.", {
+                  jobId: job.id,
+                  automationId: automation.id,
+                  errorCode: entitlementFinishError.code,
+                });
+              }
+            }
             const { error: releaseError } = await supabaseAdmin.rpc("release_manual_automation", {
               _automation_id: automation.id,
               _lock_token: executionLock,
