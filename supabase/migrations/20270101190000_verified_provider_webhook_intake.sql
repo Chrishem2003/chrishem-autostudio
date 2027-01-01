@@ -29,11 +29,12 @@ begin
   if p_provider not in ('paddle', 'pesapal', 'flutterwave')
      or p_provider_event_id is null
      or p_worker_id is null
+     or p_normalized_data is null
      or jsonb_typeof(p_normalized_data) <> 'object'
      or octet_length(p_normalized_data::text) > 16384
      or exists (
-       select 1 from jsonb_object_keys(p_normalized_data) as k
-       where k <> all(v_allowed_keys)
+       select 1 from jsonb_object_keys(p_normalized_data) as keys(key)
+       where keys.key <> all(v_allowed_keys)
      ) then
     raise exception 'Invalid normalized payment event facts' using errcode = '22023';
   end if;
