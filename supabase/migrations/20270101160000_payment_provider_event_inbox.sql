@@ -170,7 +170,7 @@ $$;
 revoke all on function public.claim_automation_payment_event(text, text, text, timestamptz, text, text, integer) from public, anon, authenticated;
 revoke all on function public.complete_automation_payment_event(text, text, text, text) from public, anon, authenticated;
 revoke all on function public.fail_automation_payment_event(text, text, text, text) from public, anon, authenticated;
-grant execute on function public.claim_automation_payment_event(text, text, text, timestamptz, text, integer) to service_role;
+grant execute on function public.claim_automation_payment_event(text, text, text, timestamptz, text, text, integer) to service_role;
 grant execute on function public.complete_automation_payment_event(text, text, text, text) to service_role;
 grant execute on function public.fail_automation_payment_event(text, text, text, text) to service_role;
 
