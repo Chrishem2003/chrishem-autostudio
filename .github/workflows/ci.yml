@@ -114,3 +114,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101170000_verified_payment_entitlements.sql
       - name: Verify payment activation, amount matching and idempotent credit grants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/verified_payment_entitlements_smoke.sql
+      - name: Apply provider subscription lifecycle migration
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101180000_provider_subscription_lifecycle.sql
+      - name: Verify provider subscription ownership, event ordering and cancellation semantics
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/provider_subscription_lifecycle_smoke.sql
