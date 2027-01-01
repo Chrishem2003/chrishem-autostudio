@@ -1,0 +1,26 @@
+# Staging on Render's free web service. Render says free instances are not for production.
+# In Render: New > Blueprint > this repository. It asks for the values marked sync: false.
+services:
+  - type: web
+    name: autostudio-staging
+    runtime: docker
+    plan: free
+    branch: claude/own-hosting-billing
+    autoDeploy: false
+    envVars:
+      - { key: SUPABASE_URL, value: "https://engjhhfzneonjicpiyqq.supabase.co" }
+      - { key: VITE_SUPABASE_URL, value: "https://engjhhfzneonjicpiyqq.supabase.co" }
+      - { key: SUPABASE_PUBLISHABLE_KEY, value: "sb_publishable_fTBqfqlGSgm1FnB2U3n7kg_OsPGoQyO" }
+      - { key: VITE_SUPABASE_PUBLISHABLE_KEY, value: "sb_publishable_fTBqfqlGSgm1FnB2U3n7kg_OsPGoQyO" }
+      - { key: SUPABASE_SERVICE_ROLE_KEY, sync: false }
+      - { key: APP_URL, sync: false }
+      - { key: VITE_APP_URL, sync: false }
+      - { key: VITE_SUPPORT_EMAIL, sync: false }
+      - { key: APP_USER_CONNECTION_KEY_SECRET, generateValue: true }
+      - { key: CRON_SECRET, generateValue: true }
+      - { key: PADDLE_ENV, value: sandbox }
+      - { key: VITE_PADDLE_ENV, value: sandbox }
+      - { key: AUTOSTUDIO_DURABLE_QUEUE_ENABLED, value: "false" }
+      - { key: AUTOSTUDIO_OUTBOUND_TRANSPORT_READY, value: "false" }
+      - { key: AUTOSTUDIO_AI_STEPS_ENABLED, value: "false" }
+      # Paddle, AI and Google keys are added later in the dashboard, one feature at a time.

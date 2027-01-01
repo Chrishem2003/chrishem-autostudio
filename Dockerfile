@@ -1,4 +1,5 @@
-FROM oven/bun:1.2.22 AS build
+FROM node:22 AS build
+RUN npm install -g bun@1.4.5
 WORKDIR /app
 COPY package.json bun.lock bunfig.toml ./
 RUN bun install --frozen-lockfile
