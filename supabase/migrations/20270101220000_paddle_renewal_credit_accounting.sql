@@ -372,8 +372,8 @@ begin
      or v_subscription.billing_currency is distinct from p_currency
      or v_subscription.included_credits is null
      or v_subscription.status not in ('active', 'past_due')
-     or v_subscription.current_period_started_at is distinct from p_period_started_at
-     or v_subscription.current_period_ends_at is distinct from p_period_ends_at then
+     or p_period_started_at < v_subscription.current_period_started_at
+     or p_period_ends_at < v_subscription.current_period_ends_at then
     raise exception 'Verified renewal does not match the stored subscription contract' using errcode = '22023';
   end if;
 
@@ -386,6 +386,15 @@ begin
      or p_period_ends_at <= v_account.period_ends_at then
     raise exception 'Renewal period is stale or does not advance paid entitlement' using errcode = '22023';
   end if;
+
+  -- A completed renewal can arrive before its subscription.updated notification.
+  -- The verified transaction period is authoritative and may safely advance the mirror.
+  update public.automation_provider_subscriptions
+     set current_period_started_at = p_period_started_at,
+         current_period_ends_at = p_period_ends_at,
+         status = 'active',
+         updated_at = now()
+   where id = v_subscription.id;
 
   insert into public.automation_provider_renewal_invoices(
     user_id, provider, provider_subscription_id, provider_event_id,
