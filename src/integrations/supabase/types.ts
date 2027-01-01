@@ -369,7 +369,7 @@ export type Database = {
           automation_id: string
           created_at: string
           duration_ms: number
-          execution_job_id: string
+          execution_job_id: string | null
           metered_units: number
           run_id: string
           run_status: "success" | "failed"
@@ -383,7 +383,7 @@ export type Database = {
           automation_id: string
           created_at?: string
           duration_ms?: number
-          execution_job_id: string
+          execution_job_id?: string | null
           metered_units?: number
           run_id: string
           run_status: "success" | "failed"
@@ -397,7 +397,7 @@ export type Database = {
           automation_id?: string
           created_at?: string
           duration_ms?: number
-          execution_job_id?: string
+          execution_job_id?: string | null
           metered_units?: number
           run_id?: string
           run_status?: "success" | "failed"
@@ -413,13 +413,6 @@ export type Database = {
             columns: ["automation_id"]
             isOneToOne: false
             referencedRelation: "automations"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "workflow_usage_events_execution_job_id_fkey"
-            columns: ["execution_job_id"]
-            isOneToOne: false
-            referencedRelation: "execution_jobs"
             referencedColumns: ["id"]
           },
           {
