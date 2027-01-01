@@ -5,7 +5,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { completeGmailConnect, disconnectGmail, getGmailStatus, startGmailConnect } from "@/lib/gmail.functions";
 
 function waitForCode(popup: Window) {
-  return new Promise<string | null>((resolve, reject) => {
+  return new Promise<{ code: string; state: string }>((resolve, reject) => {
     const cleanup = () => {
       window.removeEventListener("message", onMsg);
       window.clearInterval(poll);
@@ -13,10 +13,13 @@ function waitForCode(popup: Window) {
     const onMsg = (e: MessageEvent) => {
       const t = e.data?.type;
       if (e.origin !== window.location.origin || e.source !== popup || e.data?.connectorId !== "google_mail") return;
-      if (t !== "appUserConnectorOAuthComplete" && t !== "appUserConnectorOAuthFailed") return;
+      if (t !== "googleOAuthComplete" && t !== "googleOAuthFailed") return;
       cleanup();
-      if (t === "appUserConnectorOAuthComplete") resolve(typeof e.data.code === "string" ? e.data.code : null);
-      else reject(new Error("Google didn't finish the connection."));
+      if (t === "googleOAuthComplete" && typeof e.data.code === "string" && typeof e.data.state === "string") {
+        resolve({ code: e.data.code, state: e.data.state });
+      } else {
+        reject(new Error("Google didn't finish the connection."));
+      }
     };
     window.addEventListener("message", onMsg);
     const poll = window.setInterval(() => {
@@ -52,9 +55,9 @@ export function GmailConnect() {
       const { authorizationUrl } = await start();
       const done = waitForCode(popup);
       popup.location.href = authorizationUrl;
-      const code = await done;
+      const authorization = await done;
       const was = state?.connected;
-      if (code) await complete({ data: { code } });
+      await complete({ data: authorization });
       const next = await status();
       setState(next);
       toast.success(was ? "Reconnected to Gmail." : `Gmail connected${next.email ? ` as ${next.email}` : ""}.`);
