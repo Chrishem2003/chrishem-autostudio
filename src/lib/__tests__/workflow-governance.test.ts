@@ -14,6 +14,17 @@ describe("assessWorkflowGovernance", () => {
     expect(result.externalActions).toBe(1);
   });
 
+  test("flags outbound webhook data transfer and missing prior approval", () => {
+    const result = assessWorkflowGovernance({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "output.webhook", name: "Send webhook", config: {} },
+    ] });
+    expect(result.estimatedCredits).toBe(1);
+    expect(result.externalActions).toBe(1);
+    expect(result.findings.map((finding) => finding.code)).toContain("external_data_transfer");
+    expect(result.findings.map((finding) => finding.code)).toContain("approval_gate_missing");
+  });
+
   test("flags external communication and missing prior approval", () => {
     const result = assessWorkflowGovernance({ steps: [
       { defId: "trigger.manual", name: "Manual", config: {} },
