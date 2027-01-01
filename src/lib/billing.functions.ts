@@ -22,6 +22,9 @@ export interface CustomerBillingSnapshot {
     failedRuns: number;
     attemptedSteps: number;
     successfulSteps: number;
+    successRatePercent: number;
+    averageDurationMs: number;
+    creditsConsumed: number;
     periodStart: string;
     periodEnd: string;
   };
@@ -98,6 +101,18 @@ export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
       usageRows.push(...(page ?? []));
       if (!page || page.length < pageSize) break;
     }
+    const { data: creditRows, error: creditError } = await context.supabase
+      .from("automation_credit_ledger")
+      .select("credits_delta")
+      .eq("user_id", context.userId)
+      .eq("event_type", "settle")
+      .gte("created_at", periodStart)
+      .lt("created_at", periodEnd);
+    if (creditError) throw new Error("Your credit usage could not be loaded.");
+    const creditsConsumed = (creditRows ?? []).reduce(
+      (sum, row) => sum + Math.max(0, -Number(row.credits_delta)),
+      0,
+    );
     return {
       account,
       plan: account ? getPlanSummary(account.plan_code) : null,
@@ -107,6 +122,13 @@ export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
         failedRuns: usageRows.filter((row) => row.run_status === "failed").length,
         attemptedSteps: usageRows.reduce((sum, row) => sum + row.steps_attempted, 0),
         successfulSteps: usageRows.reduce((sum, row) => sum + row.steps_succeeded, 0),
+        successRatePercent: usageRows.length
+          ? Math.round((usageRows.filter((row) => row.run_status === "success").length / usageRows.length) * 1000) / 10
+          : 0,
+        averageDurationMs: usageRows.length
+          ? Math.round(usageRows.reduce((sum, row) => sum + row.duration_ms, 0) / usageRows.length)
+          : 0,
+        creditsConsumed,
         periodStart,
         periodEnd,
       },
