@@ -226,7 +226,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             automationId: automation.id,
             userId: automation.user_id,
             triggerType: job.triggerType,
-            status: finalization.status,
+            status: finalization.status === "failed" ? "failed" : "success",
             steps: execution.steps,
             durationMs: finalization.durationMs,
           });
