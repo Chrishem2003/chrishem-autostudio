@@ -3,57 +3,41 @@ import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { assertDirectProviderExecutionDisabled } from "@/lib/direct-execution-policy";
-import { buildGmailMessage, toRawEmail } from "./gmail-steps";
 
-const GATEWAY = "https://connector-gateway.lovable.dev";
 const CONNECTOR = "google_mail";
-const SCOPES = [
-  "https://www.googleapis.com/auth/userinfo.email",
-  "https://www.googleapis.com/auth/gmail.send",
-];
+
+function gmailRedirectUri(request: Request): string {
+  const url = new URL(request.url);
+  const sandboxHost = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
+  return new URL("/oauth/gmail/return", sandboxHost ? `https://${sandboxHost}` : url.origin).toString();
+}
 
 export const startGmailConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const clientKey = process.env["GOOGLE_MAIL_APP_USER_CONNECTOR_CLIENT_API_KEY"];
-    if (!clientKey) throw new Error("Gmail isn't set up for this app yet.");
-    const { authorizeAppUserOAuth } = await import("@/integrations/lovable/appUserConnector");
-    const { getConnectionForUser } = await import("./app-user-connections.server");
-    const request = getRequest();
-    const url = new URL(request.url);
-    const sandboxHost = url.hostname === "localhost" ? request.headers.get("x-forwarded-host") : null;
-    const returnUrl = new URL("/oauth/gmail/return", sandboxHost ? `https://${sandboxHost}` : url.origin).toString();
-    const existing = await getConnectionForUser(context.userId, CONNECTOR);
-    const { authorizationUrl } = await authorizeAppUserOAuth({
-      gatewayBaseUrl: GATEWAY,
-      connectorId: CONNECTOR,
-      appUserId: context.userId,
-      clientAPIKey: clientKey,
-      returnUrl,
-      connectionAPIKey: existing?.key,
-      credentialsConfiguration: { scopes: SCOPES },
-    });
-    return { authorizationUrl };
+    const { createGoogleOAuthUrl } = await import("./google-gmail.server");
+    const redirectUri = gmailRedirectUri(getRequest());
+    return { authorizationUrl: createGoogleOAuthUrl(context.userId, redirectUri) };
   });
-
-async function lookupEmail(key: string): Promise<string | null> {
-  const { callAsAppUser } = await import("@/integrations/lovable/appUserConnector");
-  const res = await callAsAppUser({ gatewayBaseUrl: GATEWAY, connectionAPIKey: key, connectorId: CONNECTOR, path: "/gmail/v1/users/me/profile", requiredScopes: SCOPES });
-  if (!res.ok) return null;
-  const j = (await res.json()) as { emailAddress?: string };
-  return j.emailAddress ?? null;
-}
 
 export const completeGmailConnect = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) => z.object({ code: z.string().min(1).max(4000) }).parse(d))
+  .inputValidator((data) =>
+    z.object({
+      code: z.string().min(1).max(4000),
+      state: z.string().min(1).max(4096),
+    }).parse(data),
+  )
   .handler(async ({ data, context }) => {
-    const { exchangeAppUserOAuthCode } = await import("@/integrations/lovable/appUserConnector");
-    const { saveConnectionKeyForUser } = await import("./app-user-connections.server");
-    const { connectionAPIKey, connectorId } = await exchangeAppUserOAuthCode(GATEWAY, data.code);
-    if (connectorId !== CONNECTOR) throw new Error("Connection returned for the wrong app.");
-    const email = await lookupEmail(connectionAPIKey).catch(() => null);
-    await saveConnectionKeyForUser(context.userId, CONNECTOR, connectionAPIKey, email);
+    const { getConnectionForUser, saveConnectionKeyForUser } = await import("./app-user-connections.server");
+    const { completeGoogleOAuth } = await import("./google-gmail.server");
+    const { refreshToken, email } = await completeGoogleOAuth({
+      code: data.code,
+      state: data.state,
+      userId: context.userId,
+      redirectUri: gmailRedirectUri(getRequest()),
+    });
+    await saveConnectionKeyForUser(context.userId, CONNECTOR, refreshToken, email);
     return { ok: true, email };
   });
 
@@ -61,18 +45,18 @@ export const getGmailStatus = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { getConnectionForUser } = await import("./app-user-connections.server");
-    const conn = await getConnectionForUser(context.userId, CONNECTOR);
-    return { connected: !!conn, email: conn?.email ?? null };
+    const connection = await getConnectionForUser(context.userId, CONNECTOR);
+    return { connected: !!connection, email: connection?.email ?? null };
   });
 
 export const disconnectGmail = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { disconnectAppUser } = await import("@/integrations/lovable/appUserConnector");
     const { getConnectionForUser, deleteConnectionForUser } = await import("./app-user-connections.server");
-    const conn = await getConnectionForUser(context.userId, CONNECTOR);
-    if (conn) {
-      await disconnectAppUser({ gatewayBaseUrl: GATEWAY, connectionAPIKey: conn.key, connectorId: CONNECTOR }).catch(() => {});
+    const { revokeGoogleRefreshToken } = await import("./google-gmail.server");
+    const connection = await getConnectionForUser(context.userId, CONNECTOR);
+    if (connection) {
+      await revokeGoogleRefreshToken(connection.key);
       await deleteConnectionForUser(context.userId, CONNECTOR);
     }
     return { ok: true };
@@ -80,8 +64,8 @@ export const disconnectGmail = createServerFn({ method: "POST" })
 
 export const sendGmailStep = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d) =>
-    z.object({ config: z.record(z.string(), z.string()), flowName: z.string().max(200) }).parse(d),
+  .inputValidator((data) =>
+    z.object({ config: z.record(z.string(), z.string()), flowName: z.string().max(200) }).parse(data),
   )
   .handler(async () => {
     // Retain a clear server-side guard for any stale clients calling this legacy endpoint.

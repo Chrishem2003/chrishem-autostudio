@@ -13,8 +13,6 @@ export interface ComposeResult {
   error?: string;
 }
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/responses";
-
 /**
  * Turns a business outcome sentence into an ordered list of step ids picked from
  * the candidate catalog. Failure is never fatal — the client falls back to the
@@ -32,11 +30,12 @@ export const composeFlow = createServerFn({ method: "POST" })
     };
   })
   .handler(async ({ data }): Promise<ComposeResult> => {
-    const key = process.env["LOVABLE_API_KEY"];
-    if (!key) return { ok: false, defIds: [], rationale: "", error: "AI is not configured on this deployment." };
+    if (!process.env["OPENAI_API_KEY"]) {
+      return { ok: false, defIds: [], rationale: "", error: "AI is not configured on this deployment." };
+    }
 
     const catalog = data.candidates
-      .map((c) => `${c.id} | ${c.kind} | ${c.tool} | ${c.label} — ${c.summary}`)
+      .map((candidate) => `${candidate.id} | ${candidate.kind} | ${candidate.tool} | ${candidate.label} — ${candidate.summary}`)
       .join("\n");
 
     const prompt = [
@@ -52,54 +51,37 @@ export const composeFlow = createServerFn({ method: "POST" })
     ].join("\n");
 
     try {
-      const res = await fetch(GATEWAY, {
-        method: "POST",
-        signal: AbortSignal.timeout(25_000),
-        headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-        body: JSON.stringify({
-          model: "openai/gpt-6-astra",
-          input: [
-            {
-              role: "system",
-              content: "You are an automation architect. You answer with strict JSON and nothing else.",
-            },
-            { role: "user", content: prompt },
-          ],
-        }),
-      });
-
-      const bodyText = await res.text();
-      if (!res.ok) {
-        return { ok: false, defIds: [], rationale: "", error: `AI planner unavailable (${res.status}).` };
+      const { requestAIText } = await import("./ai-provider.server");
+      const responseText = await requestAIText([
+        {
+          role: "system",
+          content: "You are an automation architect. You answer with strict JSON and nothing else.",
+        },
+        { role: "user", content: prompt },
+      ], 25_000);
+      if (!responseText) {
+        return { ok: false, defIds: [], rationale: "", error: "AI planner request failed. The offline planner is available; please retry shortly." };
       }
 
-      const parsed = JSON.parse(bodyText) as {
-        output_text?: string;
-        output?: Array<{ content?: Array<{ text?: string; type?: string }> }>;
-      };
-      const text =
-        parsed.output_text ??
-        (parsed.output ?? [])
-          .flatMap((o) => o.content ?? [])
-          .map((c) => c.text ?? "")
-          .join("");
-
-      const jsonSlice = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
+      const jsonStart = responseText.indexOf("{");
+      const jsonEnd = responseText.lastIndexOf("}");
+      if (jsonStart < 0 || jsonEnd <= jsonStart) {
+        return { ok: false, defIds: [], rationale: "", error: "AI returned an invalid plan. The offline planner is available." };
+      }
+      const jsonSlice = responseText.slice(jsonStart, jsonEnd + 1);
       const plan = JSON.parse(jsonSlice) as { defIds?: unknown; rationale?: unknown };
-      const allowed = new Set(data.candidates.map((c) => c.id));
+      const allowed = new Set(data.candidates.map((candidate) => candidate.id));
       const defIds = Array.isArray(plan.defIds)
         ? plan.defIds.filter((id): id is string => typeof id === "string" && allowed.has(id)).slice(0, 8)
         : [];
       if (defIds.length === 0) return { ok: false, defIds: [], rationale: "", error: "AI returned no usable steps." };
       return { ok: true, defIds, rationale: typeof plan.rationale === "string" ? plan.rationale : "" };
-    } catch (err) {
+    } catch {
       return {
         ok: false,
         defIds: [],
         rationale: "",
-        error: err instanceof Error && err.name === "TimeoutError"
-          ? "AI planner timed out after 25 seconds. The offline planner is available; please retry shortly."
-          : "AI planner request failed. The offline planner is available; please retry shortly.",
+        error: "AI planner request failed. The offline planner is available; please retry shortly.",
       };
     }
   });

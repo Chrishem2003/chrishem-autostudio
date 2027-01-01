@@ -1,7 +1,7 @@
 # Automation Studio master-plan progress review
 
 Review date: 2026-10-11  
-Plan source: **Automation Studio Master Plan and Lovable Prompt Pack** (user-provided attachment)  
+Plan source: **Automation Studio Master Plan and implementation prompt pack** (user-provided attachment)  
 Repository: https://github.com/Chrishem2003/chrishem-autostudio  
 Review branch: `main`
 
@@ -21,7 +21,7 @@ This is **not yet a production-ready or master-plan-complete automation platform
 | P0: real scheduled Gmail execution / shared step wrapper | Shared server-side step executor and schedule path exist | Provider-side scheduled delivery has not been verified on staging. |
 | P1a: truthful connection states | Partial but materially improved | Gmail requires a recent successful user-initiated test email; chat/HTTP are explicitly deployment-gated rather than falsely described as verified. |
 | P1a: manifest per connector and generated catalog | Partial | `connector-manifests.ts` currently covers Gmail, chat webhooks, and HTTP. The broader app catalog is still separate and does not represent hundreds of real integrations. |
-| P1: provider-agnostic AI gateway | Not complete | The plan calls for `ai.server.ts`, structured schema validation/retry, provider selection and metering. Existing planning still uses the Lovable gateway. |
+| P1: provider-agnostic AI gateway | Not complete | The plan calls for `ai.server.ts`, structured schema validation/retry, provider selection and metering. The current planning layer still needs a provider-agnostic gateway with structured schema validation, retries, provider selection, and metering. |
 | P1: full natural-language flow drafting | Partial | Intent planning exists, but the plan's complete per-step settings, missing-input collection, up-to-three clarification questions, reasoning line and chat-based JSON-patch refinement are not all delivered. |
 | P2: triggers and queue-backed execution | Foundation in place | Manual live and scheduled producers can enqueue behind `AUTOSTUDIO_DURABLE_QUEUE_ENABLED`; worker claims at most one job per request and uses fenced leases. Inbound webhook queueing and polling cursors are not yet complete. |
 | P2: durable reliability | CI verified, staging pending | Idempotent enqueue, atomic `SKIP LOCKED` claims, heartbeat/finalization fencing, safe retry policy, and uncertain-job review exist. Validate retry timing, interruption behavior and actual external side effects in staging. |

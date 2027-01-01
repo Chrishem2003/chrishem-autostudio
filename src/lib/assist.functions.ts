@@ -2,35 +2,12 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
-const GATEWAY = "https://ai.gateway.lovable.dev/v1/responses";
-
 async function ask(prompt: string): Promise<string | null> {
-  const key = process.env["LOVABLE_API_KEY"];
-  if (!key) return null;
-  try {
-    const res = await fetch(GATEWAY, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Lovable-API-Key": key },
-      body: JSON.stringify({
-        model: "openai/gpt-6-astra",
-        input: [
-          { role: "system", content: "You are a senior automation support engineer. Be specific, short, practical." },
-          { role: "user", content: prompt },
-        ],
-      }),
-    });
-    if (!res.ok) return null;
-    const parsed = (await res.json()) as {
-      output_text?: string;
-      output?: Array<{ content?: Array<{ text?: string }> }>;
-    };
-    return (
-      parsed.output_text ??
-      (parsed.output ?? []).flatMap((o) => o.content ?? []).map((c) => c.text ?? "").join("")
-    ).trim() || null;
-  } catch {
-    return null;
-  }
+  const { requestAIText } = await import("./ai-provider.server");
+  return requestAIText([
+    { role: "system", content: "You are a senior automation support engineer. Be specific, short, practical." },
+    { role: "user", content: prompt },
+  ], 20_000);
 }
 
 /** "Explain this failure" — scoped to one run, fed only redacted step logs. */
