@@ -23,7 +23,7 @@ import { Route as ApiPublicCronRunExecutionJobRouteImport } from './routes/api/p
 import { Route as ApiPublicCronRunScheduledRouteImport } from './routes/api/public/cron/run-scheduled'
 import { Route as ApiWebhooksPaddleRouteImport } from './routes/api/webhooks/paddle'
 import { Route as ApiWebhooksFlutterwaveRouteImport } from './routes/api/webhooks/flutterwave'
-import { Route as ApiPublicCronProcessPaymentEventsRouteImport } from './routes/api/public/cron/process-payment-events'
+import { Route as ApiPublicCronProcessPaymentEventsRouteImport } from './routes/api/public/cron/process-payment-events'\nimport { Route as ApiPublicCronProcessSubscriptionEventsRouteImport } from './routes/api/public/cron/process-subscription-events'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
