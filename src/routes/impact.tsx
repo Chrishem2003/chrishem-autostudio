@@ -26,18 +26,16 @@ export const Route = createFileRoute("/impact")({
 });
 
 const CARDS: { key: keyof ImpactMetrics; label: string; suffix?: string; prefix?: string }[] = [
-  { key: "hoursSaved", label: "Manual hours saved / month", suffix: " h" },
-  { key: "errorsBlocked", label: "Human errors blocked" },
-  { key: "revenueUnlocked", label: "Revenue unlocked", prefix: "$" },
-  { key: "runsPerMonth", label: "Runs executed / month" },
+  { key: "hoursSaved", label: "Modelled hours saved / month", suffix: " h" },
+  { key: "errorsBlocked", label: "Modelled errors avoided" },
+  { key: "runsPerMonth", label: "Illustrative monthly run capacity" },
   { key: "automatedSteps", label: "Automated steps live" },
-  { key: "paperSheetsAvoided", label: "Paper sheets avoided" },
+  { key: "paperSheetsAvoided", label: "Estimated paper sheets avoided" },
   { key: "kgCo2Avoided", label: "kg CO₂ avoided", suffix: " kg" },
 ];
 
 function ImpactPage() {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
-  const [tick, setTick] = useState(0);
 
   useEffect(() => {
     let loaded: Workflow[] = [];
@@ -50,17 +48,10 @@ function ImpactPage() {
     setWorkflows(loaded.length ? loaded : [workflowFromTemplate("lead-router")]);
   }, []);
 
-  useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 1600);
-    return () => window.clearInterval(id);
-  }, []);
-
   const metrics = impactOf(workflows);
   const live = workflows.filter((w) => w.live).length;
-  const drift = 1 + tick * 0.0012;
-
   const format = (key: keyof ImpactMetrics) => {
-    const raw = metrics[key] * (key === "automatedSteps" ? 1 : drift);
+    const raw = metrics[key];
     return key === "hoursSaved" || key === "kgCo2Avoided"
       ? (Math.round(raw * 10) / 10).toLocaleString()
       : Math.round(raw).toLocaleString();
@@ -72,13 +63,13 @@ function ImpactPage() {
 
       <header className="border-b border-border bg-surface px-5 py-10">
         <div className="mx-auto max-w-6xl">
-          <p className="mono-label">Real-time ROI &amp; impact metrics</p>
+          <p className="mono-label">Illustrative automation impact model</p>
           <h1 className="mt-2 max-w-2xl font-display text-3xl font-semibold leading-tight sm:text-4xl">
-            Every run has a number attached to it.
+            Understand the potential value of your automations.
           </h1>
           <p className="mt-3 max-w-2xl text-sm text-muted-foreground">
-            Measured across {workflows.length} flow{workflows.length === 1 ? "" : "s"} on this device, {live} currently
-            live. The ticker keeps counting while flows stay switched on.
+            Based on {workflows.length} workflow{workflows.length === 1 ? "" : "s"} stored on this device, {live} currently
+            marked live. These are planning estimates, not verified business outcomes or provider run counts.
           </p>
         </div>
       </header>
@@ -96,13 +87,15 @@ function ImpactPage() {
             </div>
           ))}
           <div className="rounded-xl border border-action/50 bg-action/10 p-4">
-            <p className="mono-label">Status</p>
-            <p className="mt-1.5 flex items-center gap-2 font-display text-lg font-semibold text-action">
-              <span className="size-2 animate-pulse rounded-full bg-action" />
-              Counting live
-            </p>
+            <p className="mono-label">Measurement status</p>
+            <p className="mt-1.5 font-display text-lg font-semibold">Modelled estimate</p>
+            <p className="mt-1 text-xs text-muted-foreground">Awaiting verified run and outcome data</p>
           </div>
         </div>
+
+        <section className="mt-6 rounded-xl border border-border bg-surface p-4 text-sm text-muted-foreground">
+          <strong className="text-foreground">How to interpret these figures:</strong> time, error and paper estimates use fixed planning assumptions. They are not measured customer savings. Revenue attribution is intentionally omitted until customers connect verified revenue events and define an attribution model. Actual ROI will be calculated from recorded workflow runs and customer-confirmed outcomes.
+        </section>
 
         <section className="mt-10 grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <div className="rounded-xl border border-border bg-card/50 p-5">
