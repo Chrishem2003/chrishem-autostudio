@@ -29,7 +29,7 @@ describe("candidatesFor", () => {
     expect(candidates.filter((candidate) => candidate.kind === "trigger")
       .every((candidate) => ["trigger.manual", "trigger.schedule"].includes(candidate.id))).toBe(true);
     expect(candidates.filter((candidate) => candidate.kind === "action")
-      .every((candidate) => ["Gmail", "Slack", "HTTP"].includes(candidate.tool))).toBe(true);
+      .every((candidate) => ["action.gmail", "action.slack", "action.http"].includes(candidate.id))).toBe(true);
   });
 
   test("does not draft unsupported event triggers as live-ready", () => {
