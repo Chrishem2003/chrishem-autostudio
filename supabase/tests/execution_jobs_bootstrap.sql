@@ -3,6 +3,19 @@
 -- Minimal schema for the disposable PostgreSQL service used by CI.
 create schema if not exists auth;
 create table if not exists auth.users (id uuid primary key);
+
+-- Supabase exposes auth.uid() to RLS policies. Keep the disposable CI schema
+-- compatible with that contract without introducing production credentials.
+create or replace function auth.uid()
+returns uuid
+language sql
+stable
+as $
+  select coalesce(
+    nullif(current_setting('request.jwt.claim.sub', true), ''),
+    nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+  )::uuid;
+$;
 create table if not exists public.automations (
   id uuid primary key,
   user_id uuid,
