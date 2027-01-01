@@ -97,6 +97,9 @@ export async function processOnePaddleAdjustment(): Promise<Record<string, unkno
     const action = allowedAction(data["action"]);
     const status = allowedStatus(data["status"]);
     const amountMinor = requiredText(totals["total"], "adjustment_total");
+    if (!/^\\d+$/.test(amountMinor) || !Number.isSafeInteger(Number(amountMinor))) {
+      throw new Error("invalid_adjustment_amount_minor");
+    }
     const currency = requiredText(data["currency_code"] ?? totals["currency_code"], "currency");
     const occurredAt = timestamp(event.normalized_data["eventType"] ? data["updated_at"] ?? data["created_at"] : null);
     const subscriptionId = data["subscription_id"] == null ? null : requiredText(data["subscription_id"], "subscription_id");
