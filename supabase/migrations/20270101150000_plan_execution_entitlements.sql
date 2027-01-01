@@ -54,19 +54,6 @@ begin
     return false;
   end if;
 
-  select * into v_existing from public.automation_execution_entitlements
-   where job_id = p_job_id for update;
-  if found then
-    if v_existing.user_id <> p_user_id or v_existing.automation_id <> p_automation_id then
-      raise exception 'Execution job entitlement identity mismatch' using errcode = '22023';
-    end if;
-    if v_existing.status = 'finished' then return false; end if;
-    update public.automation_execution_entitlements
-       set lease_expires_at = now() + interval '5 minutes'
-     where job_id = p_job_id;
-    return true;
-  end if;
-
   select * into v_plan_limits from (values
     ('free', 3::bigint, 25::bigint, 1::bigint),
     ('creator', 20::bigint, 250::bigint, 2::bigint),
@@ -75,8 +62,27 @@ begin
     ('enterprise', 10000::bigint, 100000::bigint, 100::bigint)
   ) as limits(plan_code, max_workflows, max_daily_runs, max_concurrent_runs)
   where plan_code = v_account.plan_code;
-
   if not found then return false; end if;
+
+  select * into v_existing from public.automation_execution_entitlements
+   where job_id = p_job_id for update;
+  if found then
+    if v_existing.user_id <> p_user_id or v_existing.automation_id <> p_automation_id then
+      raise exception 'Execution job entitlement identity mismatch' using errcode = '22023';
+    end if;
+    if v_existing.status = 'finished' then return false; end if;
+    if v_existing.lease_expires_at <= now() then
+      select count(*) into v_concurrent_runs
+        from public.automation_execution_entitlements
+       where user_id = p_user_id and job_id <> p_job_id
+         and status = 'running' and lease_expires_at > now();
+      if v_concurrent_runs >= v_plan_limits.max_concurrent_runs then return false; end if;
+    end if;
+    update public.automation_execution_entitlements
+       set lease_expires_at = now() + interval '5 minutes'
+     where job_id = p_job_id;
+    return true;
+  end if;
 
   select count(*) into v_active_workflows
     from public.automations
