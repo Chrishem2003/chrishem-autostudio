@@ -9,6 +9,8 @@ import { sanitizeStepOutputs } from "@/lib/safe-step-outputs";
 export interface StepIntent { id: string; }
 export interface ExecuteFlowStepsInput {
   nodes: WorkflowNode[];
+  /** Server-validated continuation only. Never accept this object from a browser request. */
+  resume?: { nextStepIndex: number; priorOutputs: Record<string, SafeStepOutput> };
   flowName: string;
   userId: string;
   mode: ExecutionMode;
@@ -26,6 +28,30 @@ export interface ExecuteFlowStepsResult { steps: ExecutedStep[]; failed: boolean
 export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<ExecuteFlowStepsResult> {
   const steps: ExecutedStep[] = [];
   const priorOutputs: Record<string, SafeStepOutput> = Object.create(null) as Record<string, SafeStepOutput>;
+  const resumeIndex = input.resume?.nextStepIndex ?? 0;
+  if (!Number.isInteger(resumeIndex) || resumeIndex < 0 || resumeIndex > input.nodes.length) {
+    throw new Error("Execution checkpoint has an invalid next-step index.");
+  }
+  if (input.resume) {
+    const completedIds = new Set(input.nodes.slice(0, resumeIndex).map((node) => node.id));
+    for (const [nodeId, output] of Object.entries(input.resume.priorOutputs)) {
+      if (!completedIds.has(nodeId) || !output || typeof output !== "object" || Array.isArray(output)) {
+        throw new Error("Execution checkpoint contains output for a step that has not completed.");
+      }
+      const safe: Record<string, string | number | boolean> = Object.create(null) as Record<string, string | number | boolean>;
+      const entries = Object.entries(output);
+      if (entries.length > 100) throw new Error("Execution checkpoint contains too many output fields.");
+      for (const [field, value] of entries) {
+        if (!/^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(field) ||
+          !(typeof value === "boolean" || (typeof value === "number" && Number.isFinite(value)) ||
+            (typeof value === "string" && value.length <= 8_000))) {
+          throw new Error("Execution checkpoint contains an unsafe prior-step output.");
+        }
+        safe[field] = value;
+      }
+      priorOutputs[nodeId] = safe;
+    }
+  }
 
   const mappingError = validateStepMappings(input.nodes);
   if (mappingError) {
@@ -56,7 +82,7 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
     };
   }
 
-  for (let index = 0; index < input.nodes.length; index++) {
+  for (let index = resumeIndex; index < input.nodes.length; index++) {
     const node = input.nodes[index]!;
     if (steps.some((step) => step.status === "failed")) break;
 
