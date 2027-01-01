@@ -35,6 +35,9 @@ function requiredText(value: unknown, label: string): string {
 }
 
 function minorUnitDigits(currency: string): number {
+  if (!Intl.supportedValuesOf("currency").includes(currency)) {
+    throw new Error("Provider returned an unsupported currency.");
+  }
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
