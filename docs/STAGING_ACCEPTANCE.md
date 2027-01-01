@@ -5,9 +5,8 @@ Passing CI is not acceptance, and nothing here authorises a merge or a productio
 
 ## Rules
 
-- A new Supabase project used only for staging. **Not** `eqrrlurecvbcflbdplph`: that is the database the old
-  Lovable app pointed at. `supabase/config.toml` still names it, so always pass the staging ref explicitly
-  (`supabase link --project-ref <STAGING_REF>`) and check it before any `db push`.
+- Staging is `engjhhfzneonjicpiyqq`. **Never** use `eqrrlurecvbcflbdplph`: that is the database the old
+  Lovable app pointed at. Check the ref before any `db push`.
 - No real customer data. Paddle sandbox only. Free tiers only unless the owner approves a cost.
 - The owner approves migrations before they are applied.
 - Secrets go in the host's environment settings, never in chat or git.
@@ -16,18 +15,18 @@ Passing CI is not acceptance, and nothing here authorises a merge or a productio
 
 | Item | Value |
 |---|---|
-| Staging Supabase project ref | |
+| Staging Supabase project ref | `engjhhfzneonjicpiyqq` (eu-west-2) |
 | Staging application URL | |
 | Commit tested | |
 
 ## Checks (tick with date and evidence)
 
-- [ ] All migrations apply in filename order on the empty project.
+- [x] All migrations apply in filename order on the empty project. 2026-12-31: 14 applied; schema fingerprint matches the repository.
 - [ ] Sign-up, sign-in and Google sign-in work.
 - [ ] One user cannot read or change another user's automations, runs, connections, wallet or payments.
-- [ ] A signed-in user cannot write plans, subscriptions, wallets or payments directly.
+- [x] A signed-in user cannot write plans, subscriptions, wallets or payments directly. 2027-01-01: rolled-back SQL test.
 - [ ] Paddle sandbox: subscribe, upgrade, buy a pack, cancel, refund; a repeated webhook changes nothing.
 - [ ] AI: credits go down by use; at zero credits no provider call happens; a failed request is refunded.
-- [ ] Plan limits stop the 101st free live run and the 3rd free live automation.
+- [x] Plan limits stop the 101st free live run and the 3rd free live automation. 2027-01-01: rolled-back SQL test.
 - [ ] Everything in [durable-queue-staging-runbook.md](durable-queue-staging-runbook.md).
 - [ ] Five real automations run for seven days; every failure is visible to the user and none sends twice.
