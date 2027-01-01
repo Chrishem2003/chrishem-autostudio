@@ -19,7 +19,7 @@ import { explainFailure } from "@/lib/assist.functions";
 import { detectConflicts } from "@/lib/conflicts";
 import { cn } from "@/lib/utils";
 import { setPublished } from "@/lib/gallery.functions";
-import { getCustomerBillingSnapshot } from "@/lib/billing.functions";
+import { createPaddleCustomerPortalSession, getCustomerBillingSnapshot } from "@/lib/billing.functions";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
@@ -284,6 +284,11 @@ function Integrations() {
 
 
 function Billing() {
+  const createPortal = useServerFn(createPaddleCustomerPortalSession);
+  const portalMutation = useMutation({
+    mutationFn: () => createPortal(),
+    onSuccess: ({ url }) => window.location.assign(url),
+  });
   const load = useServerFn(getCustomerBillingSnapshot);
   const q = useQuery({ queryKey: ["customer-billing"], queryFn: () => load(), staleTime: 30_000 });
   if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading your plan and usage…</p>;
@@ -308,7 +313,22 @@ function Billing() {
           <span className="rounded-full border border-border px-3 py-1 text-xs font-medium capitalize">{account?.subscription_status ?? "not provisioned"}</span>
         </div>
         <p className="mt-4 text-xs text-muted-foreground">Billing period: {date(usage.periodStart)} – {date(usage.periodEnd)}</p>
-        <p className="mt-1 text-xs text-muted-foreground">Plan changes and payment collection are not enabled in this dashboard yet. No payment method is charged here.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            disabled={portalMutation.isPending}
+            onClick={() => portalMutation.mutate()}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {portalMutation.isPending ? "Opening secure billing…" : "Manage billing & invoices"}
+          </button>
+          <span className="text-xs text-muted-foreground">Secure Paddle-hosted portal. Available after a verified Paddle subscription is linked.</span>
+        </div>
+        {portalMutation.isError && (
+          <p role="alert" className="mt-2 text-xs text-destructive">
+            {portalMutation.error instanceof Error ? portalMutation.error.message : "The billing portal could not be opened."}
+          </p>
+        )}
       </section>
 
       <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
