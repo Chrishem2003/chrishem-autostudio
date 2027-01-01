@@ -147,7 +147,7 @@ export function candidatesFor(intent: string, limit = 60) {
     ranked.find(({ def }) => def.kind === kind)?.def ?? NODES[fallbackId]!;
 
   const required = [
-    bestOfKind("trigger", "trigger.webhook"),
+    bestOfKind("trigger", "trigger.manual"),
     bestOfKind("action", "action.http"),
     bestOfKind("output", "output.report"),
   ];
