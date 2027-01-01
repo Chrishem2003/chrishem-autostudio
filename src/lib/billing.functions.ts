@@ -141,7 +141,7 @@ export const createPaddleCustomerPortalSession = createServerFn({ method: "POST"
         error: { message: string } | null;
       }>;
     };
-    const db = context.supabase as unknown as {
+    const db = supabaseAdmin as unknown as {
       from: (table: string) => { select: (columns: string) => SubscriptionQuery };
     };
     const { data: subscription, error } = await db
