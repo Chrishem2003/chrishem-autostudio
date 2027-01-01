@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { validateAIPlan } from "./ai-plan-validation";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 
 export interface ComposeInput {
   intent: string;
@@ -33,6 +34,7 @@ const composeInputSchema = z.object({
  * client falls back to the deterministic offline planner on every rejection.
  */
 export const composeFlow = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => composeInputSchema.parse(input))
   .handler(async ({ data }): Promise<ComposeResult> => {
     if (!process.env["OPENAI_API_KEY"]) {
