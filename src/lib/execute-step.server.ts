@@ -241,9 +241,10 @@ export async function executeStep(args: {
 
 
 /**
- * Preflight checks for enabling a saved flow. Gmail is verified with a harmless
- * read-only profile request; HTTP/webhook destinations are DNS-checked so a
- * private target cannot be enabled and later reached through a DNS rebinding.
+ * Preflight checks for enabling a saved flow. Gmail requires a recent,
+ * user-requested test email accepted by Google; HTTP/webhook destinations are
+ * DNS-checked so a private target cannot be enabled and later reached through
+ * DNS rebinding.
  */
 export async function livePreflightError(node: WorkflowNode, userId: string): Promise<string | null> {
   const capabilityError = liveCapabilityError(node);
