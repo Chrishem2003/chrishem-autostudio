@@ -72,7 +72,7 @@ end $$;
 
 -- A different signed-in user cannot read or decide this request.
 set role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false);
 do $$
 begin
   if (select count(*) from public.execution_approval_requests
@@ -84,7 +84,7 @@ reset role;
 
 -- Assigned reviewer can approve once; the database stamps actor and time.
 set role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
 update public.execution_approval_requests
    set status = 'approved', decision_reason = 'Verified against source record.'
  where id = '40000000-0000-4000-8000-000000000001';
@@ -111,7 +111,7 @@ end $$;
 -- A second decision cannot change the already-final decision. RLS filters the
 -- row out and the persisted status remains approved.
 set role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
 update public.execution_approval_requests
    set status = 'rejected', decision_reason = 'Second decision'
  where id = '40000000-0000-4000-8000-000000000001';
@@ -142,7 +142,7 @@ insert into public.execution_approval_requests (
   'Review access change', 'Review requested access change.', now() + interval '1 hour'
 );
 set role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', true);
+select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
 do $$
 begin
   begin
