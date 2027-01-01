@@ -12,6 +12,7 @@ import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
 import { recordWorkflowUsage } from "@/lib/workflow-usage.server";
+import { estimateWorkflowCredits, reserveWorkflowCredits, settleWorkflowCredits } from "@/lib/execution-credit-metering.server";
 import type { Workflow } from "@/lib/workflow";
 
 const MAX_JOB_RUNTIME_MS = 4 * 60 * 1000;
@@ -127,6 +128,14 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           }
           activeRunId = run.id;
 
+          // Reserve the maximum billable external actions before the first side effect.
+          // The reservation key is the durable queue job ID, so worker retries cannot double-reserve.
+          const creditReservation = await reserveWorkflowCredits({
+            userId: automation.user_id,
+            executionJobId: job.id,
+            estimatedCredits: estimateWorkflowCredits(plan.nodes),
+          });
+
           const execution = await executeFlowSteps({
             nodes: plan.nodes,
             flowName: workflow.name || automation.name,
@@ -198,6 +207,19 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
               });
             },
           });
+
+          // Settle from measured successful external actions, never from planned or failed steps.
+          // If settlement fails, keep the reservation for reconciliation rather than refunding
+          // credits while the run's external effects may already have happened.
+          if (creditReservation) {
+            await settleWorkflowCredits({
+              userId: automation.user_id,
+              reservation: creditReservation,
+              runId: run.id,
+              steps: execution.steps,
+              nodes: plan.nodes,
+            });
+          }
 
           const finalization = buildRunFinalization({
             steps: execution.steps,
