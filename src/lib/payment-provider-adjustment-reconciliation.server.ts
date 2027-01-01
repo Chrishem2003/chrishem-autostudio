@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { parsePaddleMinorAmount } from "@/lib/paddle-adjustment-validation";
 
 type RpcResult<T> = { data: T | null; error: { message: string; code?: string } | null };
 type ClaimedEvent = {
@@ -96,10 +97,7 @@ export async function processOnePaddleAdjustment(): Promise<Record<string, unkno
     const customerId = requiredText(data["customer_id"], "customer_id");
     const action = allowedAction(data["action"]);
     const status = allowedStatus(data["status"]);
-    const amountMinor = requiredText(totals["total"], "adjustment_total");
-    if (!/^\\d+$/.test(amountMinor) || !Number.isSafeInteger(Number(amountMinor))) {
-      throw new Error("invalid_adjustment_amount_minor");
-    }
+    const amountMinor = parsePaddleMinorAmount(totals["total"]);
     const currency = requiredText(data["currency_code"] ?? totals["currency_code"], "currency");
     const occurredAt = timestamp(event.normalized_data["eventType"] ? data["updated_at"] ?? data["created_at"] : null);
     const subscriptionId = data["subscription_id"] == null ? null : requiredText(data["subscription_id"], "subscription_id");
@@ -110,7 +108,7 @@ export async function processOnePaddleAdjustment(): Promise<Record<string, unkno
         || (subscriptionId ?? "") !== (webhookFacts["subscriptionId"] ?? "")
         || action !== webhookFacts["action"]
         || status !== webhookFacts["status"]
-        || amountMinor !== webhookFacts["amountMinor"]
+        || String(amountMinor) !== webhookFacts["amountMinor"]
         || currency !== webhookFacts["currency"]) {
       throw new Error("authoritative_adjustment_mismatch");
     }
