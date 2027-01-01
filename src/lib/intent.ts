@@ -114,7 +114,7 @@ function seedConfig(def: NodeDef, intent: string): Record<string, string> {
     if (channel && key.includes("channel")) config[f.key] = `#${channel}`;
     else if (email && (key.includes("email") || key.includes("to"))) config[f.key] = email;
     else if (key.includes("prompt") || key.includes("instruction")) config[f.key] = intent;
-    else if (key.includes("condition")) config[f.key] = "{{trigger.payload.score}} > 70";
+    
   }
   return config;
 }
@@ -151,4 +151,31 @@ export function candidatesFor(intent: string, limit = 60) {
     tool: def.tool,
     summary: def.summary,
   }));
+}
+
+
+export interface PlanReadiness {
+  readySteps: number;
+  needsSetup: Array<{ stepName: string; fields: string[] }>;
+  totalRequiredFields: number;
+}
+
+/** Identify configuration still needed before a generated flow can be safely tested. */
+export function planReadiness(plan: Plan): PlanReadiness {
+  const needsSetup = plan.steps.flatMap((step) => {
+    const def = NODES[step.defId];
+    if (!def) return [{ stepName: step.name, fields: ["Unknown step definition"] }];
+    const missing = def.fields
+      .filter((field) => {
+        const value = step.config[field.key]?.trim();
+        return !value || /^\{\{.*\}\}$/.test(value);
+      })
+      .map((field) => field.label);
+    return missing.length ? [{ stepName: step.name, fields: missing }] : [];
+  });
+  return {
+    readySteps: plan.steps.length - needsSetup.length,
+    needsSetup,
+    totalRequiredFields: needsSetup.reduce((total, item) => total + item.fields.length, 0),
+  };
 }
