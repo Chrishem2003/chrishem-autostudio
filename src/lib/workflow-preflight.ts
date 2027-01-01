@@ -57,8 +57,8 @@ export function assessWorkflowPreflight(plan: { steps: Array<{ defId: string; na
     return { stepIndex, stepName: step.name, tool, status: "configured_unverified", label: "Configured; delivery unverified", detail: "Configuration preflight passed. Provider acceptance and delivery have not been verified.", manifestId: manifest.id, actionId: action.id, connectionEvidence: "not_checked" };
   });
   const external = steps.filter((step) => step.connectionEvidence === "not_checked");
-  const blockedCount = external.filter((step) => step.status !== "configured_unverified").length;
-  return { steps, externalSteps: external.length, readyForTest: external.length > 0 && blockedCount === 0, blockedCount, connectionChecksPerformed: false };
+  const blockedCount = external.length;
+  return { steps, externalSteps: external.length, readyForTest: blockedCount === 0, blockedCount, connectionChecksPerformed: false };
 }
 
 export function preflightStatusTone(status: StepPreflightStatus): "neutral" | "warning" | "danger" | "success" {
