@@ -102,3 +102,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101140000_billing_account_provisioning_reconciliation.sql
       - name: Verify billing account provisioning and stale reservation reconciliation
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/billing_account_reconciliation_smoke.sql
+      - name: Enforce plan execution entitlements
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101150000_plan_execution_entitlements.sql
+      - name: Verify plan execution limits and lease recovery
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/plan_execution_entitlements_smoke.sql
