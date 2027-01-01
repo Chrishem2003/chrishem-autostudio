@@ -43,7 +43,7 @@ export function assessWorkflowPreflight(plan: { steps: Array<{ defId: string; na
     const { manifest, action } = resolved;
     const missing = action.requiredConfig.filter((key) => {
       const value = step.config[key]?.trim();
-      return !value || /^\\{\\{.*\\}\\}$/.test(value);
+      return !value || /^\{\{.*\}\}$/.test(value);
     });
     if (missing.length) return { stepIndex, stepName: step.name, tool, status: "needs_configuration", label: "Configuration required", detail: "Complete: " + missing.join(", ") + ".", manifestId: manifest.id, actionId: action.id, connectionEvidence: "not_checked" };
 
