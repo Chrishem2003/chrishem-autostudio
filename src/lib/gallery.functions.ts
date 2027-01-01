@@ -22,19 +22,14 @@ export const listGallery = createServerFn({ method: "GET" }).handler(async (): P
   const { data, error } = await sb.rpc("list_public_gallery");
   if (error) throw new Error(error.message);
   return (data ?? []).map((r) => {
-    const f = (r.flow_json ?? {}) as { nodes?: GalleryFlow["nodes"]; edges?: GalleryFlow["edges"] };
     return {
       id: r.id,
       name: r.name,
       description: r.description,
       vertical: r.vertical,
       publishedAt: r.published_at,
-      nodes: Array.isArray(r.nodes)
-        ? (r.nodes as unknown as GalleryFlow["nodes"])
-        : (f.nodes ?? []).map((n) => ({ id: n.id, defId: n.defId, x: n.x, y: n.y, name: n.name })),
-      edges: Array.isArray(r.edges)
-        ? (r.edges as unknown as GalleryFlow["edges"])
-        : (f.edges ?? []).map((e) => ({ id: e.id, from: e.from, to: e.to })),
+      nodes: Array.isArray(r.nodes) ? (r.nodes as unknown as GalleryFlow["nodes"]) : [],
+      edges: Array.isArray(r.edges) ? (r.edges as unknown as GalleryFlow["edges"]) : [],
     };
   });
 });
