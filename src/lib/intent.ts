@@ -193,7 +193,7 @@ export function nextPlanClarification(plan: Plan): PlanClarification | null {
       return !value || /^\{\{.*\}\}$/.test(value);
     });
     if (!field) continue;
-    return { stepIndex, stepName: step.name, fieldKey: field.key, fieldLabel: field.label, question: "What should I use for " + field.label.toLowerCase() + " in " + step.name + "?", placeholder: field.placeholder, type: field.type ?? "text", options: field.options ?? [] };
+    return { stepIndex, stepName: step.name, fieldKey: field.key, fieldLabel: field.label, question: "What should I use for " + field.label.toLowerCase() + " in " + step.name + "?", ...(field.placeholder ? { placeholder: field.placeholder } : {}), type: field.type ?? "text", options: field.options ?? [] };
   }
   return null;
 }

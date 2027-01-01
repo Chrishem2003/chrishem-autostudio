@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main", "audit/**"]
+    branches: ["main", "audit/**", "codex/**"]
   pull_request:
-    branches: ["main"]
+    branches: ["main", "codex/**"]
 
 permissions:
   contents: read
@@ -88,3 +88,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/execution_jobs_smoke.sql
       - name: Verify concurrent workers claim distinct jobs
         run: bash supabase/tests/execution_jobs_concurrency.sh
+      - name: Apply workflow usage ledger
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101110000_workflow_usage_ledger.sql
+      - name: Enforce append-only workflow usage ledger
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101120000_workflow_usage_append_only.sql
+      - name: Verify append-only workflow usage guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/workflow_usage_append_only_smoke.sql
