@@ -179,3 +179,21 @@ export function planReadiness(plan: Plan): PlanReadiness {
     totalRequiredFields: needsSetup.reduce((total, item) => total + item.fields.length, 0),
   };
 }
+
+export interface PlanClarification { stepIndex: number; stepName: string; fieldKey: string; fieldLabel: string; question: string; placeholder?: string; type: "text" | "textarea" | "select"; options: string[]; }
+
+/** Return the first actionable question needed to configure a generated plan. */
+export function nextPlanClarification(plan: Plan): PlanClarification | null {
+  for (let stepIndex = 0; stepIndex < plan.steps.length; stepIndex += 1) {
+    const step = plan.steps[stepIndex]!;
+    const def = NODES[step.defId];
+    if (!def) continue;
+    const field = def.fields.find((candidate) => {
+      const value = step.config[candidate.key]?.trim();
+      return !value || /^\{\{.*\}\}$/.test(value);
+    });
+    if (!field) continue;
+    return { stepIndex, stepName: step.name, fieldKey: field.key, fieldLabel: field.label, question: "What should I use for " + field.label.toLowerCase() + " in " + step.name + "?", placeholder: field.placeholder, type: field.type ?? "text", options: field.options ?? [] };
+  }
+  return null;
+}

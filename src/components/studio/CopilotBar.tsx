@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { composeFlow } from "@/lib/copilot.functions";
-import { candidatesFor, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
+import { candidatesFor, nextPlanClarification, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
 import { NODES } from "@/lib/automation-catalog";
 import { KIND_STYLE } from "./kind-styles";
 import { cn } from "@/lib/utils";
@@ -56,6 +56,11 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
   };
 
   const readiness = plan ? planReadiness(plan) : null;
+  const clarification = plan ? nextPlanClarification(plan) : null;
+  const answerClarification = (value: string) => {
+    if (!plan || !clarification || !value.trim()) return;
+    setPlan({ ...plan, steps: plan.steps.map((step, index) => index === clarification.stepIndex ? { ...step, config: { ...step.config, [clarification.fieldKey]: value.trim() } } : step) });
+  };
 
   return (
     <div className="rounded-xl border border-primary/40 bg-card/90 p-3 backdrop-blur">
@@ -162,6 +167,23 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                   <span className="font-medium text-emerald-600">No required fields missing</span>
                 )}
               </div>
+              {clarification ? (
+                <div className="mt-2 rounded-md border border-primary/30 bg-primary/5 p-2.5">
+                  <p className="text-[11px] font-semibold text-foreground">Next setup question</p>
+                  <p className="mt-1 text-xs text-foreground">{clarification.question}</p>
+                  {clarification.type === "select" ? (
+                    <select defaultValue="" onChange={(event) => answerClarification(event.target.value)} className="mt-2 w-full rounded-md border border-input bg-surface-raised px-2.5 py-2 text-xs">
+                      <option value="" disabled>Select {clarification.fieldLabel.toLowerCase()}</option>
+                      {clarification.options.map((option) => <option key={option} value={option}>{option}</option>)}
+                    </select>
+                  ) : clarification.type === "textarea" ? (
+                    <textarea key={clarification.stepIndex + "-" + clarification.fieldKey} placeholder={clarification.placeholder ?? clarification.fieldLabel} onBlur={(event) => answerClarification(event.target.value)} rows={2} className="mt-2 w-full rounded-md border border-input bg-surface-raised px-2.5 py-2 text-xs" />
+                  ) : (
+                    <input key={clarification.stepIndex + "-" + clarification.fieldKey} placeholder={clarification.placeholder ?? clarification.fieldLabel} onBlur={(event) => answerClarification(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") answerClarification(event.currentTarget.value); }} className="mt-2 w-full rounded-md border border-input bg-surface-raised px-2.5 py-2 text-xs" />
+                  )}
+                  <p className="mt-1 text-[10px] text-muted-foreground">Your answer updates this draft only. Continue with the next question; nothing is sent or activated.</p>
+                </div>
+              ) : null}
               {readiness.needsSetup.length > 0 ? (
                 <ul className="mt-1.5 space-y-1 text-[11px] text-muted-foreground">
                   {readiness.needsSetup.map((item) => (
