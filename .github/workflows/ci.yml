@@ -134,3 +134,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101220000_paddle_renewal_credit_accounting.sql
       - name: Verify renewal invoice idempotency, paid periods and credit grants
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_renewal_credit_accounting_smoke.sql
+
+      - name: Route failed Paddle renewals into recovery
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101230000_paddle_failed_renewal_recovery.sql
+      - name: Verify failed renewal recovery and paid-period protection
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_failed_renewal_recovery_smoke.sql
