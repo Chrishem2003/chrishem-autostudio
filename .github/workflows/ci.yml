@@ -149,3 +149,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_durable_approval_control_plane.sql
       - name: Verify approval reviewer authorization and immutable audit evidence
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_approval_control_plane_smoke.sql
+
+      - name: Add durable step checkpoint storage
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101260000_durable_step_checkpoint_storage.sql
+      - name: Verify atomic step checkpoint persistence and lease fencing
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_step_checkpoint_storage_smoke.sql
