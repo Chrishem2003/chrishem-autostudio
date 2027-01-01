@@ -3,6 +3,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { composeFlow } from "@/lib/copilot.functions";
 import { candidatesFor, nextPlanClarification, planFromIntent, planReadiness, type Plan } from "@/lib/intent";
 import { NODES } from "@/lib/automation-catalog";
+import { assessWorkflowPreflight } from "@/lib/workflow-preflight";
 import { KIND_STYLE } from "./kind-styles";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +57,7 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
   };
 
   const readiness = plan ? planReadiness(plan) : null;
+  const preflight = plan ? assessWorkflowPreflight(plan) : null;
   const clarification = plan ? nextPlanClarification(plan) : null;
   const answerClarification = (value: string) => {
     if (!plan || !clarification || !value.trim()) return;
@@ -182,6 +184,30 @@ export function CopilotBar({ vertical, flowName, currentDefIds = [], onApply }: 
                     <input key={clarification.stepIndex + "-" + clarification.fieldKey} placeholder={clarification.placeholder ?? clarification.fieldLabel} onBlur={(event) => answerClarification(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") answerClarification(event.currentTarget.value); }} className="mt-2 w-full rounded-md border border-input bg-surface-raised px-2.5 py-2 text-xs" />
                   )}
                   <p className="mt-1 text-[10px] text-muted-foreground">Your answer updates this draft only. Continue with the next question; nothing is sent or activated.</p>
+                </div>
+              ) : null}
+              {preflight ? (
+                <div className="mt-2 rounded-md border border-border bg-card px-2.5 py-2">
+                  <div className="flex flex-wrap items-center justify-between gap-1">
+                    <span className="text-[11px] font-semibold text-foreground">Capability preflight</span>
+                    <span className="text-[10px] text-muted-foreground">{preflight.externalSteps} external step(s) · {preflight.blockedCount} gate(s) unresolved</span>
+                  </div>
+                  {preflight.steps.filter((item) => item.connectionEvidence === "not_checked").length > 0 ? (
+                    <ul className="mt-2 space-y-2">
+                      {preflight.steps.filter((item) => item.connectionEvidence === "not_checked").map((item) => (
+                        <li key={item.stepIndex} className="border-t border-border/70 pt-2 text-[11px]">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-foreground">{item.stepName}</span>
+                            <span className={cn("rounded px-1.5 py-0.5 font-semibold", item.status === "runtime_blocked" || item.status === "catalog_only" || item.status === "invalid_configuration" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-700")}>{item.label}</span>
+                          </div>
+                          <p className="mt-1 text-muted-foreground">{item.detail}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-1 text-[11px] text-muted-foreground">No third-party connector actions in this draft.</p>
+                  )}
+                  <p className="mt-2 text-[10px] text-muted-foreground">This is a local capability and configuration check. Connected-account status has not been queried, and no provider credentials or live actions were tested.</p>
                 </div>
               ) : null}
               {readiness.needsSetup.length > 0 ? (
