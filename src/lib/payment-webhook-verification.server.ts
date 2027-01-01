@@ -115,18 +115,18 @@ export function normalizePaddleWebhook(rawBody: string): NormalizedPaymentWebhoo
     throw new Error("Webhook envelope is invalid.");
   }
   const event = payload as Record<string, unknown>;
-  if (typeof event.event_id !== "string" || !/^evt_[A-Za-z0-9_-]{1,180}$/.test(event.event_id)
-      || typeof event.event_type !== "string" || !/^[a-z][a-z0-9_.]{1,158}$/.test(event.event_type)) {
+  if (typeof event['event_id'] !== "string" || !/^evt_[A-Za-z0-9_-]{1,180}$/.test(event['event_id'])
+      || typeof event['event_type'] !== "string" || !/^[a-z][a-z0-9_.]{1,158}$/.test(event['event_type'])) {
     throw new Error("Webhook event identity is invalid.");
   }
-  const occurredAt = typeof event.occurred_at === "string" && Number.isFinite(Date.parse(event.occurred_at))
-    ? new Date(event.occurred_at).toISOString()
+  const occurredAt = typeof event['occurred_at'] === "string" && Number.isFinite(Date.parse(event['occurred_at']))
+    ? new Date(event['occurred_at']).toISOString()
     : null;
   if (!occurredAt) throw new Error("Webhook event timestamp is invalid.");
   return {
     provider: "paddle",
-    providerEventId: event.event_id,
-    eventType: event.event_type,
+    providerEventId: event['event_id'],
+    eventType: event['event_type'],
     providerCreatedAt: occurredAt,
     payloadSha256: payloadFingerprint(rawBody),
   };
@@ -152,22 +152,22 @@ export function normalizeFlutterwaveWebhook(rawBody: string): NormalizedPaymentW
     throw new Error("Webhook envelope is invalid.");
   }
   const event = payload as Record<string, unknown>;
-  const data = event.data;
-  if (typeof event.event !== "string" || !/^[a-z][a-z0-9_.]{1,158}$/.test(event.event)
+  const data = event['data'];
+  if (typeof event['event'] !== "string" || !/^[a-z][a-z0-9_.]{1,158}$/.test(event['event'])
       || !data || typeof data !== "object" || Array.isArray(data)) {
     throw new Error("Webhook event envelope is invalid.");
   }
   const transaction = data as Record<string, unknown>;
-  const transactionId = String(transaction.id ?? "");
-  const status = typeof transaction.status === "string" ? transaction.status : "";
+  const transactionId = String(transaction['id'] ?? "");
+  const status = typeof transaction['status'] === "string" ? transaction['status'] : "";
   if (!/^[A-Za-z0-9_-]{1,160}$/.test(transactionId)
       || !/^[a-z][a-z0-9_-]{0,39}$/i.test(status)) {
     throw new Error("Webhook transaction identity is invalid.");
   }
   return {
     provider: "flutterwave",
-    providerEventId: `${event.event}:${transactionId}:${status.toLowerCase()}`,
-    eventType: event.event,
+    providerEventId: `${event['event']}:${transactionId}:${status.toLowerCase()}`,
+    eventType: event['event'],
     providerCreatedAt: null,
     payloadSha256: payloadFingerprint(rawBody),
   };
