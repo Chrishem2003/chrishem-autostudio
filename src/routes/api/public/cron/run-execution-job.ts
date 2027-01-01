@@ -110,7 +110,12 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             { p_user_id: automation.user_id, p_automation_id: automation.id, p_job_id: job.id },
           );
           if (entitlementError) {
-            throw new Error("Could not verify the account execution entitlement.");
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: "Execution entitlement could not be verified; no workflow actions were started.",
+              retryable: true,
+            };
           }
           if (entitlementAllowed !== true) {
             return {
