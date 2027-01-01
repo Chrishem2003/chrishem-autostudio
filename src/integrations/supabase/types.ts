@@ -364,6 +364,66 @@ export type Database = {
         }
         Relationships: []
       }
+      workflow_usage_events: {
+        Row: {
+          automation_id: string
+          created_at: string
+          duration_ms: number
+          execution_job_id: string | null
+          metered_units: number
+          run_id: string
+          run_status: "success" | "failed"
+          steps_attempted: number
+          steps_failed: number
+          steps_succeeded: number
+          trigger_type: "manual" | "scheduled" | "webhook"
+          user_id: string
+        }
+        Insert: {
+          automation_id: string
+          created_at?: string
+          duration_ms?: number
+          execution_job_id?: string | null
+          metered_units?: number
+          run_id: string
+          run_status: "success" | "failed"
+          steps_attempted?: number
+          steps_failed?: number
+          steps_succeeded?: number
+          trigger_type: "manual" | "scheduled" | "webhook"
+          user_id: string
+        }
+        Update: {
+          automation_id?: string
+          created_at?: string
+          duration_ms?: number
+          execution_job_id?: string | null
+          metered_units?: number
+          run_id?: string
+          run_status?: "success" | "failed"
+          steps_attempted?: number
+          steps_failed?: number
+          steps_succeeded?: number
+          trigger_type?: "manual" | "scheduled" | "webhook"
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "workflow_usage_events_automation_id_fkey"
+            columns: ["automation_id"]
+            isOneToOne: false
+            referencedRelation: "automations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "workflow_usage_events_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "run_logs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       run_logs: {
         Row: {
           automation_id: string

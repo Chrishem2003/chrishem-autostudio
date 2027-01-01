@@ -9,6 +9,11 @@ describe("connector manifests", () => {
   it("requires a user test-send for Gmail", () => {
     expect(getConnectorManifestForNode("action.gmail", "Gmail")?.verification).toBe("user-initiated-test-send");
   });
+  it("does not claim Gmail has provider idempotency guarantees", () => {
+    const gmail = getConnectorActionForNode("action.gmail")!;
+    expect(gmail.action.idempotency).toBe("not-guaranteed");
+    expect(gmail.manifest.retryPolicy).toBe("never-without-idempotency");
+  });
   it("does not call webhook configuration provider verification", () => {
     expect(getConnectorManifestForNode("app.slack.create.message", "Slack")?.verification).toBe("configuration-preflight-only");
     expect(getConnectorActionForNode("app.slack.create.message", "Slack")?.action.id).toBe("chat.post_message");

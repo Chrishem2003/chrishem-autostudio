@@ -11,6 +11,7 @@ import { buildRunFinalization } from "@/lib/run-finalization";
 import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
+import { recordWorkflowUsage } from "@/lib/workflow-usage.server";
 import type { Workflow } from "@/lib/workflow";
 
 const MAX_JOB_RUNTIME_MS = 4 * 60 * 1000;
@@ -218,6 +219,17 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             // Do not return success to the queue when the audit summary is unknown.
             throw new Error("Run summary could not be persisted; inspect step audit records before retrying.");
           }
+
+          await recordWorkflowUsage({
+            runId: run.id,
+            executionJobId: job.id,
+            automationId: automation.id,
+            userId: automation.user_id,
+            triggerType: job.triggerType,
+            status: finalization.status === "failed" ? "failed" : "success",
+            steps: execution.steps,
+            durationMs: finalization.durationMs,
+          });
 
           if (finalization.status === "failed") {
             const outcomes = execution.steps.map((step) => classifyExecutionOutcome(step.status, step.detail));
