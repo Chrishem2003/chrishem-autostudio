@@ -209,3 +209,29 @@ export async function revokeGoogleRefreshToken(storedRefreshToken: string): Prom
     signal: AbortSignal.timeout(15_000),
   }).catch(() => undefined);
 }
+
+
+/** Sends a clearly labelled, user-requested verification message to the
+ * account's own address. Gmail's send-only permission is proven only when
+ * the provider accepts this message; no inbox access is required. */
+export async function sendGoogleGmailVerificationMessage(
+  refreshToken: string,
+  accountEmail: string,
+): Promise<Response> {
+  const recipient = accountEmail.trim();
+  if (!/^[^\\s<>@]+@[^\\s<>@]+\\.[^\\s<>@]+$/.test(recipient)) {
+    throw new GoogleOAuthError("The connected Gmail account did not provide a valid address.", 400, true);
+  }
+  const rawMessage = [
+    `To: ${recipient}`,
+    "Subject: AutoStudio Gmail connection test",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: 7bit",
+    "",
+    "This is a verification email requested from your AutoStudio Accounts panel.",
+    "Your Gmail send permission is working. You can delete this message.",
+  ].join("\\r\\n");
+  const raw = Buffer.from(rawMessage, "utf8").toString("base64url");
+  return sendGoogleGmailMessage(refreshToken, raw);
+}
