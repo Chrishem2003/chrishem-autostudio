@@ -163,7 +163,7 @@ $$;
 revoke all on function public.guard_execution_approval_decision() from public, anon, authenticated, service_role;
 
 create trigger execution_approval_decision_guard
-before update on public.execution_approval_requests
+before insert or update on public.execution_approval_requests
 for each row execute function public.guard_execution_approval_decision();
 
 create or replace function public.record_execution_approval_event()
