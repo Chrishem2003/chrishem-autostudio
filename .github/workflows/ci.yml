@@ -139,3 +139,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101230000_paddle_failed_renewal_recovery.sql
       - name: Verify failed renewal recovery and paid-period protection
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_failed_renewal_recovery_smoke.sql
+
+      - name: Add verified Paddle adjustment and chargeback risk controls
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101240000_paddle_adjustment_risk_controls.sql
+      - name: Verify adjustment evidence and chargeback spend hold
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_adjustment_risk_controls_smoke.sql
