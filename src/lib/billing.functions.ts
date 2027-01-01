@@ -57,7 +57,7 @@ function getPlanSummary(code: AutomationPlanCode) {
 export const getCustomerBillingSnapshot = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<CustomerBillingSnapshot> => {
-    const db = supabaseAdmin as unknown as {
+    const db = context.supabase as unknown as {
       from: (table: string) => {
         select: (columns: string) => {
           eq: (column: string, value: string) => {
