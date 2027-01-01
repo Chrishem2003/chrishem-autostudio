@@ -16,6 +16,20 @@ as $auth_uid$
     nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
   )::uuid;
 $auth_uid$;
+
+do $auth_uid_test$
+begin
+  perform set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000099', true);
+  if auth.uid() is distinct from '00000000-0000-4000-8000-000000000099'::uuid then
+    raise exception 'auth.uid() did not read the Supabase subject claim';
+  end if;
+  perform set_config('request.jwt.claim.sub', '', true);
+  perform set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-000000000098"}', true);
+  if auth.uid() is distinct from '00000000-0000-4000-8000-000000000098'::uuid then
+    raise exception 'auth.uid() did not read the Supabase claims JSON';
+  end if;
+end
+$auth_uid_test$;
 create table if not exists public.automations (
   id uuid primary key,
   user_id uuid,
