@@ -54,6 +54,7 @@ export const composeFlow = createServerFn({ method: "POST" })
       "",
       "Design the shortest reliable pipeline that achieves the outcome.",
       "Return 3-8 unique step ids from the catalogue. Include exactly one trigger and put it first.",
+      "Include at least one action or output step that produces a real business effect or user-visible result; reasoning-only plans are incomplete.",
       "Never invent ids, duplicate steps, or include more than one trigger.",
       'Reply with JSON only: {"defIds":["..."],"rationale":"one short sentence"}',
     ].join("\n");
