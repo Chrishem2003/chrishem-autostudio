@@ -1,3 +1,59 @@
+-- Once normalized facts are safely persisted, release the intake lease so the
+-- payment or subscription worker can claim the durable event immediately.
+create or replace function public.store_automation_payment_event_facts(
+  p_provider text,
+  p_provider_event_id text,
+  p_worker_id text,
+  p_normalized_data jsonb
+) returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+declare
+  v_event public.automation_payment_provider_events%rowtype;
+  v_allowed_keys text[] := array[
+    'eventType', 'transaction', 'subscription', 'pesapalNotice'
+  ];
+begin
+  if p_provider not in ('paddle', 'pesapal', 'flutterwave')
+     or p_provider_event_id is null
+     or p_worker_id is null
+     or p_normalized_data is null
+     or jsonb_typeof(p_normalized_data) <> 'object'
+     or octet_length(p_normalized_data::text) > 16384
+     or exists (
+       select 1 from jsonb_object_keys(p_normalized_data) as keys(key)
+       where keys.key <> all(v_allowed_keys)
+     ) then
+    raise exception 'Invalid normalized payment event facts' using errcode = '22023';
+  end if;
+
+  select * into v_event
+    from public.automation_payment_provider_events
+   where provider = p_provider and provider_event_id = p_provider_event_id
+   for update;
+  if not found or v_event.status <> 'processing'
+     or v_event.lease_owner <> p_worker_id
+     or v_event.lease_expires_at <= now() then
+    return false;
+  end if;
+
+  update public.automation_payment_provider_events
+     set normalized_data = p_normalized_data,
+         status = 'received',
+         lease_owner = null,
+         lease_expires_at = null
+   where id = v_event.id;
+  return true;
+end;
+$$;
+
+revoke all on function public.store_automation_payment_event_facts(text, text, text, jsonb)
+  from public, anon, authenticated;
+grant execute on function public.store_automation_payment_event_facts(text, text, text, jsonb)
+  to service_role;
+
 -- Atomic leasing for the payment-success events that can fulfil a checkout.
 -- Subscription lifecycle notifications are intentionally left for the dedicated
 -- subscription reconciler; they must never be mistaken for a paid transaction.
