@@ -90,11 +90,11 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   raise exception 'Approval event evidence is append-only';
 end;
-$;
+$$;
 
 revoke all on function public.prevent_execution_approval_event_mutation() from public, anon, authenticated, service_role;
 
