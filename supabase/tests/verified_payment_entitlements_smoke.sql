@@ -3,7 +3,7 @@ begin;
 
 do $$
 declare
-  v_user uuid := '00000000-0000-4000-8000-000000000043';
+  v_user uuid := '00000000-0000-4000-8000-000000000044';
   v_reference text;
   v_retry_reference text;
   v_event_result text;
