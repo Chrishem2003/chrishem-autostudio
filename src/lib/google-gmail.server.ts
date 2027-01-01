@@ -3,7 +3,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 const AUTHORIZATION_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const REVOKE_ENDPOINT = "https://oauth2.googleapis.com/revoke";
-const PROFILE_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/profile";
+const PROFILE_ENDPOINT = "https://www.googleapis.com/oauth2/v2/userinfo";
 const SEND_ENDPOINT = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
 const SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
@@ -128,11 +128,11 @@ async function readGoogleProfile(accessToken: string): Promise<string> {
     headers: { authorization: `Bearer ${accessToken}` },
     signal: AbortSignal.timeout(15_000),
   });
-  const payload = (await response.json().catch(() => null)) as { emailAddress?: unknown } | null;
-  if (!response.ok || typeof payload?.emailAddress !== "string") {
+  const payload = (await response.json().catch(() => null)) as { email?: unknown } | null;
+  if (!response.ok || typeof payload?.email !== "string") {
     throw new GoogleOAuthError("Google did not return the connected account email.", response.status || 502, response.status === 401 || response.status === 403);
   }
-  return payload.emailAddress;
+  return payload.email;
 }
 
 export async function completeGoogleOAuth(input: {
@@ -208,4 +208,34 @@ export async function revokeGoogleRefreshToken(storedRefreshToken: string): Prom
     body: new URLSearchParams({ token: refreshToken }),
     signal: AbortSignal.timeout(15_000),
   }).catch(() => undefined);
+}
+
+
+/** Builds the exact, non-user-authored message used to verify Gmail send permission. */
+export function buildGoogleGmailVerificationRaw(accountEmail: string): string {
+  const recipient = accountEmail.trim();
+  if (!/^[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+$/.test(recipient)) {
+    throw new GoogleOAuthError("The connected Gmail account did not provide a valid address.", 400, true);
+  }
+  const rawMessage = [
+    `To: ${recipient}`,
+    "Subject: AutoStudio Gmail connection test",
+    "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8",
+    "Content-Transfer-Encoding: 7bit",
+    "",
+    "This is a verification email requested from your AutoStudio Accounts panel.",
+    "Your Gmail send permission is working. You can delete this message.",
+  ].join("\r\n");
+  return Buffer.from(rawMessage, "utf8").toString("base64url");
+}
+
+/** Sends a clearly labelled, user-requested verification message to the
+ * account's own address. Gmail's send-only permission is proven only when
+ * the provider accepts this message; no inbox access is required. */
+export async function sendGoogleGmailVerificationMessage(
+  refreshToken: string,
+  accountEmail: string,
+): Promise<Response> {
+  return sendGoogleGmailMessage(refreshToken, buildGoogleGmailVerificationRaw(accountEmail));
 }
