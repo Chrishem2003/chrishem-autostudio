@@ -147,15 +147,19 @@ export async function completeGoogleOAuth(input: {
     throw new Error("Google sign-in state is invalid or expired. Start the Gmail connection again.");
   }
   const tokens = await exchangeAuthorizationCode(input.code, input.redirectUri);
-  const refreshToken = tokens.refreshToken ?? input.existingRefreshToken;
-  if (!refreshToken) {
+  if (!tokens.refreshToken) {
     throw new Error("Google did not issue offline access. Revoke AutoStudio access in your Google Account and connect again.");
   }
+  const refreshToken = `google-oauth:${tokens.refreshToken}`;
   const email = await readGoogleProfile(tokens.accessToken);
   return { refreshToken, email };
 }
 
-export async function refreshGoogleAccessToken(refreshToken: string): Promise<string> {
+export async function refreshGoogleAccessToken(storedRefreshToken: string): Promise<string> {
+  if (!storedRefreshToken.startsWith("google-oauth:")) {
+    throw new GoogleOAuthError("Gmail must be reconnected after the provider migration.", 401, true);
+  }
+  const refreshToken = storedRefreshToken.slice("google-oauth:".length);
   const response = await fetch(TOKEN_ENDPOINT, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
@@ -196,7 +200,9 @@ export async function sendGoogleGmailMessage(refreshToken: string, raw: string):
   });
 }
 
-export async function revokeGoogleRefreshToken(refreshToken: string): Promise<void> {
+export async function revokeGoogleRefreshToken(storedRefreshToken: string): Promise<void> {
+  if (!storedRefreshToken.startsWith("google-oauth:")) return;
+  const refreshToken = storedRefreshToken.slice("google-oauth:".length);
   await fetch(REVOKE_ENDPOINT, {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
