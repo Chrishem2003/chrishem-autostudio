@@ -142,7 +142,7 @@ values (
   0, 'step-one', 'running', 'uncertain'
 );
 set role service_role;
-do $
+do $$
 declare
   _saved boolean;
 begin
