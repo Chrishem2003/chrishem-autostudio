@@ -6,13 +6,14 @@ import { classifyExecutionOutcome } from "@/lib/execution-outcome";
 import { sanitizeExecutionError } from "@/lib/execution-error-sanitizer";
 import { sanitizeRunOutput } from "@/lib/run-output-sanitizer";
 import { executeFlowSteps } from "@/lib/execute-flow-steps.server";
+import { consumeContinuation, findContinuation } from "@/lib/execution-approval-continuation.server";
 import { persistExecutionApprovalPause } from "@/lib/execution-approval-request.server";
 import { createSupabaseExecutionJobDependencies } from "@/lib/execution-job-queue.server";
 import { processOneExecutionJob } from "@/lib/execution-job-worker";
 import { buildRunFinalization } from "@/lib/run-finalization";
 import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { getLiveExecutionGovernanceBlocker } from "@/lib/workflow-governance";
-import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
+import { isApprovalResumeEnabled, isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
 import { executeStepWithDurableReceipt } from "@/lib/execution-action-receipts.server";
 import { recordWorkflowUsage } from "@/lib/workflow-usage.server";
@@ -80,7 +81,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
               name: node.name,
               config: node.config as Record<string, string>,
             })),
-          });
+          }, { approvalResume: isApprovalResumeEnabled() });
           if (governanceBlocker) {
             return {
               status: "failed" as const,
@@ -98,7 +99,28 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           // Re-run live capability checks in the worker. The workflow or its
           // credentials may have changed after enqueue, so producer-side preflight
           // alone is not a sufficient authorization/safety boundary.
-          for (const node of plan.nodes) {
+          const continuation = await findContinuation(job.id);
+          if (continuation.kind === "spent") {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "uncertain" as const,
+              error: "An earlier attempt already continued past the approval. Check what it did before running this again.",
+              retryable: false,
+            };
+          }
+          if (continuation.kind === "ready" && continuation.workflowDigest !== workflowDigest) {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: "The flow was changed after it was approved. Nothing further was run; start it again.",
+              retryable: false,
+            };
+          }
+          const remainingNodes = continuation.kind === "ready" ? plan.nodes.slice(continuation.nextStepIndex) : plan.nodes;
+
+          for (const node of remainingNodes) {
+            // Approval steps never execute: the run pauses in front of them.
+            if (node.defId === "logic.approval" && isApprovalResumeEnabled()) continue;
             const preflightError = await livePreflightError(node, automation.user_id);
             if (preflightError) {
               return {
@@ -194,11 +216,17 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           const creditReservation = await reserveWorkflowCredits({
             userId: automation.user_id,
             executionJobId: job.id,
-            estimatedCredits: estimateWorkflowCredits(plan.nodes),
+            estimatedCredits: estimateWorkflowCredits(remainingNodes),
             executionRunId: run.id,
           });
 
+          // Used only after credits are held, so a refused reservation leaves the approval unused.
+          const resume = continuation.kind === "ready"
+            ? await consumeContinuation({ approvalId: continuation.approvalId, jobId: job.id, workerToken: job.workerToken, runId: run.id })
+            : undefined;
+
           const execution = await executeFlowSteps({
+            ...(resume ? { resume } : {}),
             nodes: plan.nodes,
             flowName: workflow.name || automation.name,
             userId: automation.user_id,
@@ -404,6 +432,8 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
               status: "failed" as const,
               sideEffectCertainty,
               error: finalization.errorSummary ?? "Workflow execution failed.",
+              // The approval is used up, so a fresh attempt could not continue from it.
+              ...(continuation.kind === "ready" ? { retryable: false } : {}),
             };
           }
 
