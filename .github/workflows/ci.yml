@@ -168,3 +168,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101320000_authorize_approval_resume.sql
       - name: Verify approval resume authorization and browser-role denial
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/approval_resume_authorization_smoke.sql
+      - name: Add approved continuation checkpoint seeding
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101330000_seed_approved_continuation_checkpoint.sql
+      - name: Verify approved continuation checkpoint seeding
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/approved_continuation_checkpoint_smoke.sql
