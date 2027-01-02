@@ -217,7 +217,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
                 node,
                 stepIndex: index,
                 priorOutputs,
-                nextNode: plan.nodes[index + 1],
+                ...(plan.nodes[index + 1] ? { nextNode: plan.nodes[index + 1] } : {}),
               });
               return true;
             },
