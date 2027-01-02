@@ -215,7 +215,18 @@ begin
     from public.automation_billing_accounts
    where user_id = p_user_id
    for update;
-  if not found or v_account.subscription_status not in ('trialing', 'active')
+  -- Only payments moved the period forward, so free accounts were refused every
+  -- run after the month they signed up. Moves the dates only; adds no credits.
+  if v_account.plan_code = 'free' and v_account.subscription_status = 'active'
+     and v_account.period_ends_at <= now() then
+    update public.automation_billing_accounts
+       set period_started_at = date_trunc('month', now()),
+           period_ends_at = date_trunc('month', now()) + interval '1 month',
+           updated_at = now()
+     where user_id = p_user_id
+     returning * into v_account;
+  end if;
+  if v_account.user_id is null or v_account.subscription_status not in ('trialing', 'active')
      or v_account.period_ends_at <= now() then
     return false;
   end if;

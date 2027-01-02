@@ -62,4 +62,22 @@ begin
   if public.requeue_approved_execution_job(_approval) then raise exception 'one approval resumed twice'; end if;
   raise notice 'PASS approval resume end to end';
 end $$;
+
+do $$
+declare
+  _user constant uuid := 'aaaaaaaa-0000-0000-0000-000000000001';
+  _auto constant uuid := 'bbbbbbbb-0000-0000-0000-000000000001';
+begin
+  update public.automation_billing_accounts
+     set period_started_at = now() - interval '3 months', period_ends_at = now() - interval '2 months'
+   where user_id = _user;
+  if not public.claim_automation_execution_entitlement(_user, _auto, gen_random_uuid())
+    then raise exception 'BUG a free account was refused after its first month'; end if;
+  update public.automation_billing_accounts
+     set plan_code = 'pro', period_started_at = now() - interval '3 months', period_ends_at = now() - interval '2 months'
+   where user_id = _user;
+  if public.claim_automation_execution_entitlement(_user, _auto, gen_random_uuid())
+    then raise exception 'BUG a lapsed paid account was allowed to run'; end if;
+  raise notice 'PASS account periods';
+end $$;
 rollback;
