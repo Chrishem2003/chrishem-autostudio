@@ -38,18 +38,18 @@ export const listExecutionApprovals = createServerFn({ method: "GET" })
       .limit(100);
     if (error) throw new Error("Could not load the approval inbox.");
     return (data ?? []).map((row: Record<string, unknown>) => ({
-      id: String(row.id),
-      automationId: String(row.automation_id),
-      executionJobId: String(row.execution_job_id),
-      runId: row.run_id ? String(row.run_id) : null,
-      stepIndex: Number(row.step_index),
-      status: row.status as ExecutionApproval["status"],
-      title: String(row.title),
-      summary: String(row.summary),
-      requestedBy: String(row.requested_by),
-      assignedTo: String(row.assigned_to),
-      expiresAt: String(row.expires_at),
-      createdAt: String(row.created_at),
+      id: String(row["id"]),
+      automationId: String(row["automation_id"]),
+      executionJobId: String(row["execution_job_id"]),
+      runId: row["run_id"] ? String(row["run_id"]) : null,
+      stepIndex: Number(row["step_index"]),
+      status: row["status"] as ExecutionApproval["status"],
+      title: String(row["title"]),
+      summary: String(row["summary"]),
+      requestedBy: String(row["requested_by"]),
+      assignedTo: String(row["assigned_to"]),
+      expiresAt: String(row["expires_at"]),
+      createdAt: String(row["created_at"]),
     }));
   });
 
