@@ -65,6 +65,17 @@ describe("processOneExecutionJob", () => {
     expect(calls.finished[0].status).toBe("succeeded");
   });
 
+  test("routes an explicit workflow pause to review without applying retry policy", async () => {
+    const { deps, calls } = dependencies({
+      execute: async () => ({ status: "paused", sideEffectCertainty: "not_attempted" }),
+    });
+    const result = await processOneExecutionJob(deps);
+    expect(result).toEqual({ outcome: "finished", jobId: "job-1", status: "needs_review" });
+    expect(calls.finished).toHaveLength(1);
+    expect(calls.finished[0].status).toBe("needs_review");
+    expect(calls.finished[0].error).toContain("human approval checkpoint");
+  });
+
   test("routes uncertain failures to manual review", async () => {
     const { deps, calls } = dependencies({
       execute: async () => ({ status: "failed", sideEffectCertainty: "uncertain", error: "Timed out" }),
