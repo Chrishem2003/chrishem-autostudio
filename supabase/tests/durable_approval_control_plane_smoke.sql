@@ -175,6 +175,7 @@ do $$
 declare
   _expired integer;
 begin
+  perform set_config('request.jwt.claim.role', 'service_role', true);
   _expired := public.expire_execution_approval_requests(10);
   if _expired <> 1 then
     raise exception 'Expiry worker should expire exactly one overdue approval, got %', _expired;
