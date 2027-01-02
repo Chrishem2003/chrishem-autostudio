@@ -21,6 +21,7 @@ import { cn } from "@/lib/utils";
 import { setPublished } from "@/lib/gallery.functions";
 import { createPaddleCustomerPortalSession, getCustomerBillingSnapshot } from "@/lib/billing.functions";
 import { buildRecoveryQueue } from "@/lib/execution-recovery-center";
+import { decideExecutionApproval, listExecutionApprovals } from "@/lib/approval.functions";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
@@ -36,7 +37,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
   component: Workspace,
 });
 
-type Section = "automations" | "runs" | "recovery" | "integrations" | "billing";
+type Section = "automations" | "runs" | "recovery" | "approvals" | "integrations" | "billing";
 
 function healthTone(h: number) {
   return h >= 80 ? "text-primary" : h >= 50 ? "text-foreground" : "text-destructive";
@@ -65,6 +66,7 @@ function Workspace() {
               ["automations", "My Automations"],
               ["runs", "Run History"],
               ["recovery", "Recovery Center"],
+              ["approvals", "Approvals"],
               ["integrations", "Integrations"],
               ["billing", "Plan & Usage"],
             ] as const
@@ -84,13 +86,14 @@ function Workspace() {
       <main className="min-w-0 flex-1 p-4 md:p-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-xl font-semibold">
-            {section === "automations" ? "My Automations" : section === "runs" ? "Run History" : section === "recovery" ? "Recovery Center" : section === "integrations" ? "Integrations" : "Plan & Usage"}
+            {section === "automations" ? "My Automations" : section === "runs" ? "Run History" : section === "recovery" ? "Recovery Center" : section === "approvals" ? "Approval Inbox" : section === "integrations" ? "Integrations" : "Plan & Usage"}
           </h1>
           <Link to="/" className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">+ New Automation</Link>
         </div>
         {section === "automations" && <Automations />}
         {section === "runs" && <Runs />}
         {section === "recovery" && <RecoveryCenter />}
+        {section === "approvals" && <ApprovalInbox />}
         {section === "integrations" && <Integrations />}
         {section === "billing" && <Billing />}
       </main>
@@ -280,6 +283,85 @@ function RecoveryCenter() {
           <p className="mt-3 text-xs text-muted-foreground">Run reference: {item.id}</p>
         </article>
       ))}
+    </section>
+  );
+}
+
+function ApprovalInbox() {
+  const list = useServerFn(listExecutionApprovals);
+  const decide = useServerFn(decideExecutionApproval);
+  const qc = useQueryClient();
+  const [reasons, setReasons] = useState<Record<string, string>>({});
+  const q = useQuery({ queryKey: ["execution-approvals"], queryFn: () => list(), refetchInterval: 30_000 });
+  const mutation = useMutation({
+    mutationFn: (input: { approvalId: string; decision: "approved" | "rejected"; reason?: string }) => decide({ data: input }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["execution-approvals"] });
+    },
+  });
+
+  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading assigned approvals…</p>;
+  if (q.error) return <p className="text-sm text-destructive">Couldn't load the approval inbox. <button onClick={() => q.refetch()} className="underline">Try again</button></p>;
+  const requests = q.data ?? [];
+
+  return (
+    <section className="space-y-4">
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <p className="font-medium">Human review queue</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Decisions are authenticated, time-limited and recorded in an append-only audit trail. Approving a request records authorization only; it does not restart a workflow or repeat an external action.
+        </p>
+        <p className="mt-3 text-sm"><strong>{requests.length}</strong> pending request{requests.length === 1 ? "" : "s"} assigned to you</p>
+      </div>
+      {requests.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border p-8 text-center">
+          <p className="font-medium">No pending approvals</p>
+          <p className="mt-1 text-sm text-muted-foreground">New requests assigned to your account will appear here.</p>
+        </div>
+      ) : requests.map((request) => {
+        const expired = new Date(request.expiresAt).getTime() <= Date.now();
+        return (
+          <article key={request.id} className="rounded-xl border border-border bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="mono-label">Step {request.stepIndex + 1} · {request.status}</span>
+              <span className={cn("text-xs", expired ? "text-destructive" : "text-muted-foreground")}>
+                {expired ? "Expired" : `Expires ${new Date(request.expiresAt).toLocaleString()}`}
+              </span>
+            </div>
+            <h2 className="mt-2 font-semibold">{request.title}</h2>
+            <p className="mt-1 whitespace-pre-wrap text-sm text-muted-foreground">{request.summary}</p>
+            <p className="mt-3 text-xs text-muted-foreground">Automation {request.automationId} · Request {request.id}</p>
+            {mutation.isError && mutation.variables?.approvalId === request.id && (
+              <p className="mt-2 text-xs text-destructive">{mutation.error.message}</p>
+            )}
+            <div className="mt-4 space-y-2">
+              <label className="block text-xs font-medium text-muted-foreground" htmlFor={`approval-reason-${request.id}`}>Rejection reason (required to reject)</label>
+              <textarea
+                id={`approval-reason-${request.id}`}
+                value={reasons[request.id] ?? ""}
+                onChange={(event) => setReasons((current) => ({ ...current, [request.id]: event.target.value }))}
+                maxLength={2000}
+                rows={2}
+                placeholder="Explain why this request should not proceed…"
+                className="w-full rounded-lg border border-border bg-background px-3 py-2 text-sm"
+                disabled={expired || mutation.isPending}
+              />
+              <div className="flex flex-wrap gap-2">
+                <button
+                  disabled={expired || mutation.isPending}
+                  onClick={() => mutation.mutate({ approvalId: request.id, decision: "approved" })}
+                  className="rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground disabled:opacity-50"
+                >Approve request</button>
+                <button
+                  disabled={expired || mutation.isPending || !(reasons[request.id] ?? "").trim()}
+                  onClick={() => mutation.mutate({ approvalId: request.id, decision: "rejected", reason: reasons[request.id] })}
+                  className="rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"
+                >Reject with reason</button>
+              </div>
+            </div>
+          </article>
+        );
+      })}
     </section>
   );
 }
