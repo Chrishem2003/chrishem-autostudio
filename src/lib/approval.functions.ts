@@ -75,9 +75,29 @@ export const decideExecutionApproval = createServerFn({ method: "POST" })
       .eq("assigned_to", context.userId)
       .eq("status", "pending")
       .gt("expires_at", new Date().toISOString())
-      .select("id, status")
+      .select("id, status, decided_by, decision_reason")
       .maybeSingle();
     if (error) throw new Error("The approval could not be recorded. It may have expired or already been decided.");
-    if (!updated) throw new Error("This approval is no longer pending or is not assigned to your account.");
-    return { id: String(updated.id), status: updated.status as "approved" | "rejected" };
+    if (updated) {
+      return { id: String(updated.id), status: updated.status as "approved" | "rejected" };
+    }
+
+    // A client can lose the response after the database committed. Read back
+    // the row and treat an identical decision by this reviewer as a successful
+    // replay, while refusing to mask a different reviewer/decision/reason.
+    const { data: existing, error: readError } = await approvalTable(context.supabase)
+      .select("id, status, decided_by, decision_reason")
+      .eq("id", data.approvalId)
+      .eq("assigned_to", context.userId)
+      .maybeSingle();
+    if (readError) throw new Error("The approval outcome could not be reconciled. Refresh the inbox before trying again.");
+    if (
+      existing
+      && existing["decided_by"] === context.userId
+      && existing["status"] === data.decision
+      && (existing["decision_reason"] ?? null) === reason
+    ) {
+      return { id: String(existing["id"]), status: existing["status"] as "approved" | "rejected" };
+    }
+    throw new Error("This approval is no longer pending or is not assigned to your account.");
   });
