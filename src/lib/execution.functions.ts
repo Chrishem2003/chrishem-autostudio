@@ -164,7 +164,6 @@ export const executeAutomationFlow = createServerFn({ method: "POST" })
             run_id: run.id,
             workspace_id: row.workspace_id,
             step_index: index,
-            node_id: node.id,
             node_label: node.name.slice(0, 160),
             status: "running",
             outcome_state: "uncertain",

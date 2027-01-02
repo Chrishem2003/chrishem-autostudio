@@ -160,7 +160,6 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
                   run_id: run.id,
                   workspace_id: automation.workspace_id,
                   step_index: index,
-                  node_id: node.id,
                   node_label: node.name.slice(0, 160),
                   status: "running",
                   outcome_state: "uncertain",
