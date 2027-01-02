@@ -6,7 +6,7 @@ import type { WorkflowNode } from "@/lib/workflow";
 const nodes: WorkflowNode[] = [
   { id: "trigger", defId: "trigger.manual", name: "Manual trigger", x: 0, y: 0, config: {} },
   { id: "prepare", defId: "trigger.manual", name: "Prepare context", x: 0, y: 100, config: {} },
-  { id: "deliver", defId: "trigger.manual", name: "Deliver", x: 0, y: 200, config: {} },
+  { id: "deliver", defId: "action.http", name: "Deliver", x: 0, y: 200, config: {} },
 ];
 
 describe("executeFlowSteps durable continuation", () => {
@@ -41,7 +41,7 @@ describe("executeFlowSteps durable continuation", () => {
           status: "success",
           ms: 1,
           detail: "Completed",
-          outputs: { deliveryId: "delivery-99" },
+          outputs: { httpStatus: 201 },
         };
       },
       persistIntent: async (node, index) => {
@@ -67,7 +67,7 @@ describe("executeFlowSteps durable continuation", () => {
     expect(checkpoints[0]?.priorOutputs).toMatchObject({
       trigger: { triggerId: "trigger-1" },
       prepare: { preparedRecordId: "record-42" },
-      deliver: { deliveryId: "delivery-99" },
+      deliver: { httpStatus: 201 },
     });
   });
 
