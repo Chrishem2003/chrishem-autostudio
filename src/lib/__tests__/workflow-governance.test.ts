@@ -38,11 +38,31 @@ describe("assessWorkflowGovernance", () => {
   test("recognizes a human approval step before an external action", () => {
     const result = assessWorkflowGovernance({ steps: [
       { defId: "trigger.manual", name: "Manual", config: {} },
-      { defId: "logic.approval", name: "Manager approval", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
       { defId: "action.gmail", name: "Send email", config: {} },
     ] });
     expect(result.approvalSteps).toBe(1);
     expect(result.findings.map((finding) => finding.code)).not.toContain("approval_gate_missing");
+  });
+
+  test("does not let an earlier or unconfigured approval authorize a later side effect", () => {
+    const result = assessWorkflowGovernance({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Generic approval", config: {} },
+      { defId: "logic.filter", name: "Filter", config: {} },
+      { defId: "action.gmail", name: "Send email", config: {} },
+    ] });
+    expect(result.findings.filter((finding) => finding.code === "approval_gate_missing")).toHaveLength(1);
+  });
+
+  test("requires a new approval scope for each high-impact action", () => {
+    const result = assessWorkflowGovernance({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
+      { defId: "action.gmail", name: "Send email", config: {} },
+      { defId: "action.slack", name: "Post update", config: {} },
+    ] });
+    expect(result.findings.filter((finding) => finding.code === "approval_gate_missing")).toHaveLength(1);
   });
 
   test("flags destructive HTTP methods as critical", () => {
@@ -67,7 +87,7 @@ describe("assessWorkflowGovernance", () => {
 
 
 describe("insertRecommendedApprovalSteps", () => {
-  test("inserts one approval before the first risky action and preserves the draft", () => {
+  test("inserts a separately scoped approval before each risky action and preserves the draft", () => {
     const original = [
       { defId: "trigger.manual", name: "Manual", config: {}, reason: "Start" },
       { defId: "action.gmail", name: "Send email", config: { to: "ops@example.com" }, reason: "Notify" },
@@ -78,17 +98,19 @@ describe("insertRecommendedApprovalSteps", () => {
       "trigger.manual",
       "logic.approval",
       "action.gmail",
+      "logic.approval",
       "action.slack",
     ]);
     expect(result[2]?.config).toEqual({ to: "ops@example.com" });
-    expect(result[3]?.config).toEqual({ channel: "#ops" });
+    expect(result[4]?.config).toEqual({ channel: "#ops" });
     expect(result[1]?.reason).toContain("safety gate");
+    expect(result[3]?.reason).toContain("safety gate");
   });
 
-  test("does not duplicate an approval already placed before risky actions", () => {
+  test("does not duplicate an existing scoped approval draft", () => {
     const result = insertRecommendedApprovalSteps([
       { defId: "trigger.manual", name: "Manual", config: {} },
-      { defId: "logic.approval", name: "Manager approval", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
       { defId: "action.gmail", name: "Send email", config: {} },
     ]);
     expect(result.filter((step) => step.defId === "logic.approval")).toHaveLength(1);
