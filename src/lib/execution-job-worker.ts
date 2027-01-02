@@ -17,7 +17,7 @@ export interface ClaimedExecutionJob {
 }
 
 export interface ExecutionJobResult {
-  status: "succeeded" | "failed";
+  status: "succeeded" | "failed" | "paused";
   sideEffectCertainty: SideEffectCertainty;
   error?: string | null;
   retryAt?: string | null;
@@ -95,6 +95,11 @@ export async function processOneExecutionJob(
   if (result.status === "succeeded") {
     finalStatus = "succeeded";
     error = null;
+  } else if (result.status === "paused") {
+    // A deliberate human checkpoint is not a failure or retry. Persist it as
+    // needs_review so the queue cannot reclaim it until an authorized resume.
+    finalStatus = "needs_review";
+    error = error ?? "Execution paused at a human approval checkpoint; awaiting an authorized decision.";
   } else if (result.retryable === false) {
     // Permanent validation/configuration failures are terminal for this job.
     // Keep them distinct from transient no-side-effect failures that can retry.
