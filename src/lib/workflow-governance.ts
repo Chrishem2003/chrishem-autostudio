@@ -197,9 +197,8 @@ export function insertRecommendedApprovalSteps(
   for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index]!;
     const previous = result[result.length - 1];
-    const previousIsConfiguredApproval = previous?.defId === "logic.approval" &&
-      Boolean(previous.config["approver"]?.trim());
-    if (missingApprovalIndexes.has(index) && !previousIsConfiguredApproval) {
+    const previousIsApproval = previous?.defId === "logic.approval";
+    if (missingApprovalIndexes.has(index) && !previousIsApproval) {
       result.push({
         defId: "logic.approval",
         name: NODES["logic.approval"]?.label ?? "Human approval",
