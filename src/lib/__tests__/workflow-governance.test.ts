@@ -164,11 +164,21 @@ describe("getLiveExecutionGovernanceBlocker", () => {
     expect(blocker).not.toBeNull();
   });
 
-  test("allows governance preflight only when each high-impact action has its own configured reviewer gate", () => {
-    expect(getLiveExecutionGovernanceBlocker({ steps: [
+  test("blocks even a configured approval node until durable pause/resume exists", () => {
+    const blocker = getLiveExecutionGovernanceBlocker({ steps: [
       { defId: "trigger.manual", name: "Manual", config: {} },
       { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
       { defId: "action.gmail", name: "Send email", config: {} },
-    ] })).toBeNull();
+    ] });
+    expect(blocker).toContain("no durable pause/resume continuation handler");
+    expect(blocker).toContain("No workflow step or external side effect was attempted");
+  });
+
+  test("blocks approval nodes even when no external action follows", () => {
+    expect(getLiveExecutionGovernanceBlocker({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
+      { defId: "output.report", name: "Report", config: {} },
+    ] })).not.toBeNull();
   });
 });
