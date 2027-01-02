@@ -10,6 +10,7 @@ import { createSupabaseExecutionJobDependencies } from "@/lib/execution-job-queu
 import { processOneExecutionJob } from "@/lib/execution-job-worker";
 import { buildRunFinalization } from "@/lib/run-finalization";
 import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
+import { getLiveExecutionGovernanceBlocker } from "@/lib/workflow-governance";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
 import { executeStepWithDurableReceipt } from "@/lib/execution-action-receipts.server";
@@ -68,6 +69,25 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           }
           const workflow = prepared.workflow as unknown as Workflow;
           const plan = prepared.plan;
+
+          // Enforce the same scoped approval policy at the live execution trust
+          // boundary, before creating a run or invoking any provider. Draft-time
+          // recommendations alone must never authorize external side effects.
+          const governanceBlocker = getLiveExecutionGovernanceBlocker({
+            steps: plan.nodes.map((node) => ({
+              defId: node.defId,
+              name: node.name,
+              config: node.config as Record<string, string>,
+            })),
+          });
+          if (governanceBlocker) {
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: governanceBlocker,
+              retryable: false,
+            };
+          }
           // Hash the exact server-loaded, validated node plan. The digest is persisted
           // with every checkpoint so a later continuation cannot use a changed flow.
           const workflowDigest = createHash("sha256")
