@@ -157,7 +157,7 @@ begin
     90
   );
   if not _saved then raise exception 'Independent job checkpoint was rejected'; end if;
-end $;
+end $$;
 reset role;
 
 do $$
