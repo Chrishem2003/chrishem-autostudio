@@ -18,11 +18,18 @@ export interface ExecuteFlowStepsInput {
   maxRuntimeMs: number;
   execute?: typeof executeStep;
   persistIntent: (node: WorkflowNode, index: number) => Promise<StepIntent | null>;
+  /** Server-only hook invoked after the step intent is durable and before execution. */
+  pauseBeforeExecute?: (input: {
+    node: WorkflowNode;
+    index: number;
+    intentId: string;
+    priorOutputs: Record<string, SafeStepOutput>;
+  }) => Promise<boolean>;
   persistOutcome: (intentId: string, step: ExecutedStep, outcomeState: ReturnType<typeof classifyExecutionOutcome>, checkpoint?: { node: WorkflowNode; index: number; priorOutputs: Record<string, SafeStepOutput> }) => Promise<boolean>;
   onUnexpectedError?: (node: WorkflowNode, error: unknown) => void;
   onPersistenceError?: (stage: "intent" | "outcome", node: WorkflowNode) => void;
 }
-export interface ExecuteFlowStepsResult { steps: ExecutedStep[]; failed: boolean; }
+export interface ExecuteFlowStepsResult { steps: ExecutedStep[]; failed: boolean; paused?: boolean; }
 
 /** Shared ordered traversal with full-flow mapping validation before any executor is called. */
 export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<ExecuteFlowStepsResult> {
@@ -93,6 +100,29 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
       steps.push({ nodeId: node.id, label: node.name.slice(0, 160), status: "failed", ms: 0,
         detail: "Could not persist the step intent. No action was attempted; remaining steps were halted." });
       break;
+    }
+
+    if (input.pauseBeforeExecute) {
+      let shouldPause = false;
+      try {
+        shouldPause = await input.pauseBeforeExecute({
+          node,
+          index,
+          intentId: intent.id,
+          priorOutputs: { ...priorOutputs },
+        });
+      } catch {
+        input.onPersistenceError?.("outcome", node);
+        steps.push({
+          nodeId: node.id,
+          label: node.name.slice(0, 160),
+          status: "failed",
+          ms: 0,
+          detail: "The approval boundary could not be persisted or verified. No action was attempted; the flow was halted.",
+        });
+        break;
+      }
+      if (shouldPause) return { steps, failed: false, paused: true };
     }
 
     let step: ExecutedStep;
