@@ -33,3 +33,8 @@ The policy is designed to avoid a dangerous "one approval approves everything do
 The durable queue worker now runs this same scoped policy against the server-loaded, validated workflow before creating a run or invoking any provider. If a high-impact external action lacks an immediately preceding approval node with a configured reviewer, the job fails permanently with `not_attempted` certainty. This prevents a draft-only recommendation from being mistaken for authorization.
 
 A configured approval node is still not a live pause/resume capability. Until the durable continuation protocol is implemented, the worker's live capability preflight remains fail-closed for that node. This batch therefore closes the missing-approval bypass without pretending that approval-gated execution is complete.
+
+
+## Approval-node fail-closed execution rule
+
+Even a configured `logic.approval` node is rejected by the live worker until the durable pause/resume protocol exists. A reviewer address is routing configuration, not proof of a decision. The current approval inbox can record decisions, but it does not yet atomically bind a decision to a suspended worker lease, workflow digest, checkpoint, and continuation token. Allowing execution to continue after merely seeing a configured reviewer would be unsafe. The worker therefore blocks the workflow before any step is run; dry-run and planning remain available.
