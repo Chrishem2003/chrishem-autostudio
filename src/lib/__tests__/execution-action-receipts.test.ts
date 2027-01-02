@@ -1,3 +1,4 @@
+// @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, it } from "bun:test";
 import { createActionDigest, createActionIdempotencyKey } from "@/lib/execution-action-receipts.server";
 import type { WorkflowNode } from "@/lib/workflow";
