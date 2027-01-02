@@ -160,5 +160,7 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101290000_approval_expiry_audit_lifecycle.sql
       - name: Bind execution approvals to durable checkpoints
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101300000_bind_approval_requests_to_checkpoints.sql
+      - name: Require approval node to match persisted step intent
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101310000_bind_approval_to_step_intent.sql
       - name: Verify approval reviewer authorization and immutable audit evidence
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_approval_control_plane_smoke.sql

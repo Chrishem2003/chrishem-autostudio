@@ -37,6 +37,15 @@ insert into public.execution_step_checkpoints (
   repeat('c', 64), 2, '{}'::jsonb, 7
 );
 
+-- The approval node must already have a persisted in-flight intent at this cursor.
+insert into public.run_step_logs (
+  id, run_id, step_index, node_id, status, outcome_state
+) values (
+  '50000000-0000-4000-8000-000000000001',
+  '30000000-0000-4000-8000-000000000001',
+  2, 'approval-payment', 'running', 'uncertain'
+);
+
 insert into public.execution_approval_requests (
   id, automation_id, execution_job_id, run_id, step_index,
   requested_by, assigned_to, title, summary, requested_action,
@@ -56,6 +65,34 @@ insert into public.execution_approval_requests (
   now() + interval '1 hour',
   repeat('c', 64), 7, 'approval-payment'
 );
+
+-- A caller cannot bind an approval to a different node at the same cursor.
+do $$
+begin
+  begin
+    insert into public.execution_approval_requests (
+      id, automation_id, execution_job_id, run_id, step_index,
+      requested_by, assigned_to, title, summary, expires_at,
+      workflow_digest, checkpoint_version, node_id
+    ) values (
+      '40000000-0000-4000-8000-000000000008',
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      2,
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000001',
+      'Forged node approval',
+      'This request names a node that has no matching persisted intent.',
+      now() + interval '1 hour',
+      repeat('c', 64), 7, 'approval-forged'
+    );
+    raise exception 'Approval with a forged node identity unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm = 'Approval with a forged node identity unexpectedly succeeded' then raise; end if;
+    if sqlerrm <> 'Approval node does not match a persisted in-flight step intent' then raise; end if;
+  end;
+end $$;
 
 -- A stale cursor or changed workflow digest cannot create an executable approval.
 do $$
