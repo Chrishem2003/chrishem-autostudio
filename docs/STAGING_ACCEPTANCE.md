@@ -23,7 +23,10 @@ Passing CI is not acceptance, and nothing here authorises a merge or a productio
 
 - [x] All migrations apply in filename order on the empty project. 2026-12-31: 14 applied; schema fingerprint matches the repository.
 - [x] 2027-01-02: `20270102090000_one_run_per_attempt.sql` applied, so a retried job can record its next run.
-- [ ] `20270102100000_approvals.sql` applied (needs the owner's approval), then `AUTOSTUDIO_APPROVALS_ENABLED=true`.
+- [x] 2027-01-02: `20270102100000_approvals.sql` applied with the owner's approval.
+- [ ] `AUTOSTUDIO_APPROVALS_ENABLED=true` on the deployed site.
+- [ ] `20270102110000_billing_integrity.sql` applied (needs the owner's approval). Deploy the matching code only after it: the payment webhook uses its new tables.
+- [ ] Paddle sandbox: refund cancels the subscription; buying the same plan twice leaves one subscription.
 - [ ] Approval on the deployed site: the flow pauses, the inbox shows it, Approve finishes it without repeating steps, Reject stops it.
 - [ ] Sign-up, sign-in and Google sign-in work.
 - [ ] One user cannot read or change another user's automations, runs, connections, wallet or payments.

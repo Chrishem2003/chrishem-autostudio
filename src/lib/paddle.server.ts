@@ -3,14 +3,14 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 const api = () => (process.env["PADDLE_ENV"] === "production" ? "https://api.paddle.com" : "https://sandbox-api.paddle.com");
 
-async function call(path: string, body: unknown) {
+async function call(path: string, body?: unknown) {
   const key = process.env["PADDLE_API_KEY"];
   if (!key) throw new Error("Payments are not set up on this deployment yet.");
   const response = await fetch(`${api()}${path}`, {
-    method: "POST",
+    method: body === undefined ? "GET" : "POST",
     signal: AbortSignal.timeout(20_000),
     headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
   const json = (await response.json().catch(() => null)) as { data?: Record<string, any> } | null;
   if (!response.ok || !json?.data) throw new Error(`Payment provider request failed (HTTP ${response.status}).`);
@@ -25,7 +25,13 @@ export async function createTransaction(priceId: string, userId: string): Promis
 }
 
 export async function cancelSubscriptionNow(subscriptionId: string) {
-  await call(`/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, { effective_from: "immediately" });
+  const path = `/subscriptions/${encodeURIComponent(subscriptionId)}`;
+  try {
+    await call(`${path}/cancel`, { effective_from: "immediately" });
+  } catch (error) {
+    // Already cancelled counts as done, or a repeated request would fail for ever.
+    if ((await call(path))["status"] !== "canceled") throw error;
+  }
 }
 
 /** Paddle's hosted page for cancelling, cards and invoices. */

@@ -27,6 +27,19 @@ async function cancelLowerPlans(subscriptionId: string) {
   }
 }
 
+/** Cancels in Paddle whatever the database has queued; a failure is retried by the next delivery. */
+async function runQueuedCancellations() {
+  const db = billingDb();
+  const { data, error } = await db.from("billing_cancellations").select("subscription_id").limit(20);
+  if (error) throw new Error("Could not check queued cancellations.");
+  for (const row of data ?? []) {
+    await cancelSubscriptionNow(row.subscription_id);
+    await db.from("subscriptions").update({ auto_renew: false }).eq("paddle_subscription_id", row.subscription_id);
+    const { error: removeError } = await db.from("billing_cancellations").delete().eq("subscription_id", row.subscription_id);
+    if (removeError) throw new Error("Could not clear a queued cancellation.");
+  }
+}
+
 /** Applies a signature-checked event. Every branch is safe to repeat. */
 export async function applyPaddleAction(action: PaddleAction) {
   if (action.type === "payment") {
@@ -37,8 +50,9 @@ export async function applyPaddleAction(action: PaddleAction) {
     });
     if (error) throw new Error("Payment could not be recorded.");
     // Money received but not matched: fail so Paddle retries and it shows in their dashboard.
-    if (data !== "applied" && data !== "duplicate") throw new Error(`Unmatched payment (${data}).`);
-    if (action.subscriptionId) await cancelLowerPlans(action.subscriptionId);
+    if (data !== "applied" && data !== "duplicate" && data !== "reversed") throw new Error(`Unmatched payment (${data}).`);
+    if (action.subscriptionId && data !== "reversed") await cancelLowerPlans(action.subscriptionId);
+    await runQueuedCancellations();
   } else if (action.type === "cancelled") {
     const { error } = await billingDb().from("subscriptions").update({ auto_renew: false })
       .eq("paddle_subscription_id", action.subscriptionId);
@@ -46,5 +60,6 @@ export async function applyPaddleAction(action: PaddleAction) {
   } else if (action.type === "refund") {
     const { error } = await billingDb().rpc("apply_paddle_refund", { _transaction_id: action.transactionId });
     if (error) throw new Error("Could not record the refund.");
+    await runQueuedCancellations();
   }
 }
