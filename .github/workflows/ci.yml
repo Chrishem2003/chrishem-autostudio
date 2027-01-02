@@ -146,6 +146,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_adjustment_risk_controls_smoke.sql
       - name: Add durable approval request and decision evidence
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_durable_approval_control_plane.sql
+      - name: Apply auditable approval expiry lifecycle
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101290000_approval_expiry_audit_lifecycle.sql
       - name: Verify approval reviewer authorization and immutable audit evidence
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_approval_control_plane_smoke.sql
       - name: Add durable step checkpoint storage
