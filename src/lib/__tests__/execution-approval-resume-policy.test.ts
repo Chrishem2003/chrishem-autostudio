@@ -53,8 +53,8 @@ describe("evaluateApprovalResume", () => {
     ["checkpoint cursor changed", (s: ApprovalResumeSnapshot) => { s.checkpoint!.nextStepIndex += 1; }],
     ["prior action outcome uncertain", (s: ApprovalResumeSnapshot) => { s.receipts[0]!.state = "uncertain"; }],
     ["prior action still claimed", (s: ApprovalResumeSnapshot) => { s.receipts[0]!.state = "claimed"; }],
-    ["receipt exists after approval cursor", (s: ApprovalResumeSnapshot) => { s.receipts.push({ stepIndex: 3, state: "confirmed" }); }],
-    ["duplicate receipt index", (s: ApprovalResumeSnapshot) => { s.receipts.push({ stepIndex: 1, state: "confirmed" }); }],
+    ["receipt exists after approval cursor", (s: ApprovalResumeSnapshot) => { s.receipts = [...s.receipts, { stepIndex: 3, state: "confirmed" }]; }],
+    ["duplicate receipt index", (s: ApprovalResumeSnapshot) => { s.receipts = [...s.receipts, { stepIndex: 1, state: "confirmed" }]; }],
   ])("blocks when %s", (_label, mutate) => {
     const snapshot = baseSnapshot();
     mutate(snapshot);
