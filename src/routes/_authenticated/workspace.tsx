@@ -354,7 +354,7 @@ function ApprovalInbox() {
                 >Approve request</button>
                 <button
                   disabled={expired || mutation.isPending || !(reasons[request.id] ?? "").trim()}
-                  onClick={() => mutation.mutate({ approvalId: request.id, decision: "rejected", reason: reasons[request.id] })}
+                  onClick={() => mutation.mutate({ approvalId: request.id, decision: "rejected", reason: (reasons[request.id] ?? "").trim() })}
                   className="rounded-lg border border-border px-3 py-2 text-sm disabled:opacity-50"
                 >Reject with reason</button>
               </div>
