@@ -26,3 +26,10 @@ This policy does not make `logic.approval` a live pause/resume primitive. The li
 ## Competitive rationale
 
 The policy is designed to avoid a dangerous "one approval approves everything downstream" interpretation. It favors narrowly scoped, auditable authorization over broad approval flags.
+
+
+## Live execution enforcement
+
+The durable queue worker now runs this same scoped policy against the server-loaded, validated workflow before creating a run or invoking any provider. If a high-impact external action lacks an immediately preceding approval node with a configured reviewer, the job fails permanently with `not_attempted` certainty. This prevents a draft-only recommendation from being mistaken for authorization.
+
+A configured approval node is still not a live pause/resume capability. Until the durable continuation protocol is implemented, the worker's live capability preflight remains fail-closed for that node. This batch therefore closes the missing-approval bypass without pretending that approval-gated execution is complete.
