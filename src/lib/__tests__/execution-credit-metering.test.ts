@@ -12,8 +12,11 @@ describe("execution credit estimation", () => {
       { id: "h", defId: "action.http" },
       { id: "w", defId: "output.webhook" },
       { id: "c", defId: "app.slack.create.message" },
+      { id: "g", defId: "ai.generate" },
+      { id: "i", defId: "ai.image" },
+      { id: "s", defId: "ai.summarize" },
     ];
-    expect(estimateWorkflowCredits(nodes)).toBe(4);
+    expect(estimateWorkflowCredits(nodes)).toBe(7);
   });
 
   test("does not reserve credits for a control-only workflow", () => {
