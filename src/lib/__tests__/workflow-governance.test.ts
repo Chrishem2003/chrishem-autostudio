@@ -45,6 +45,26 @@ describe("assessWorkflowGovernance", () => {
     expect(result.findings.map((finding) => finding.code)).not.toContain("approval_gate_missing");
   });
 
+  test("does not let an earlier or unconfigured approval authorize a later side effect", () => {
+    const result = assessWorkflowGovernance({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Generic approval", config: {} },
+      { defId: "logic.filter", name: "Filter", config: {} },
+      { defId: "action.gmail", name: "Send email", config: {} },
+    ] });
+    expect(result.findings.filter((finding) => finding.code === "approval_gate_missing")).toHaveLength(1);
+  });
+
+  test("requires a new approval scope for each high-impact action", () => {
+    const result = assessWorkflowGovernance({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
+      { defId: "action.gmail", name: "Send email", config: {} },
+      { defId: "action.slack", name: "Post update", config: {} },
+    ] });
+    expect(result.findings.filter((finding) => finding.code === "approval_gate_missing")).toHaveLength(1);
+  });
+
   test("flags destructive HTTP methods as critical", () => {
     const result = assessWorkflowGovernance({ steps: [
       { defId: "trigger.manual", name: "Manual", config: {} },
