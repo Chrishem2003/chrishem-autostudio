@@ -172,3 +172,39 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101330000_seed_approved_continuation_checkpoint.sql
       - name: Verify approved continuation checkpoint seeding
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/approved_continuation_checkpoint_smoke.sql
+
+  fresh-install:
+    name: Every migration on a new project, then pause-approve-resume
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      PGHOST: localhost
+      PGPORT: "5432"
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: autostudio_fresh
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: autostudio_fresh
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d autostudio_fresh"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Stand in for a new Supabase project
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/fresh_project_bootstrap.sql
+      - name: Apply every migration in order
+        run: for f in supabase/migrations/*.sql; do echo "$f"; psql -q -v ON_ERROR_STOP=1 -f "$f"; done
+      - name: Walk one flow through pause, approval and resume
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/approval_resume_end_to_end.sql

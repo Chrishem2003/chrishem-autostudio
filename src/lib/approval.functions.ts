@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
-import { supabaseAdmin } from "@/integrations/supabase/client.server";
+import { resumeApprovedExecution } from "@/lib/execution-approval-continuation.server";
 
 export interface ExecutionApproval {
   id: string;
@@ -80,14 +80,8 @@ export const decideExecutionApproval = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error("The approval could not be recorded. It may have expired or already been decided.");
     if (updated) {
-      if (data.decision === "approved" && updated.run_id && !updated.resume_authorized_at) {
-        const { data: authorized, error: authorizationError } = await supabaseAdmin.rpc(
-          "authorize_execution_approval_resume",
-          { _approval_request_id: String(updated.id) },
-        );
-        if (authorizationError || authorized !== true) {
-          throw new Error("Approval was recorded, but its continuation could not be safely authorized. The execution remains paused for reconciliation.");
-        }
+      if (data.decision === "approved" && updated.run_id) {
+        await resumeApprovedExecution(String(updated.id), Boolean(updated.resume_authorized_at));
       }
       return { id: String(updated.id), status: updated.status as "approved" | "rejected" };
     }
@@ -107,14 +101,8 @@ export const decideExecutionApproval = createServerFn({ method: "POST" })
       && existing["status"] === data.decision
       && (existing["decision_reason"] ?? null) === reason
     ) {
-      if (data.decision === "approved" && existing["run_id"] && !existing["resume_authorized_at"]) {
-        const { data: authorized, error: authorizationError } = await supabaseAdmin.rpc(
-          "authorize_execution_approval_resume",
-          { _approval_request_id: String(existing["id"]) },
-        );
-        if (authorizationError || authorized !== true) {
-          throw new Error("The approval is recorded, but continuation authorization still needs reconciliation.");
-        }
+      if (data.decision === "approved" && existing["run_id"]) {
+        await resumeApprovedExecution(String(existing["id"]), Boolean(existing["resume_authorized_at"]));
       }
       return { id: String(existing["id"]), status: existing["status"] as "approved" | "rejected" };
     }

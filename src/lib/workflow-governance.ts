@@ -225,9 +225,12 @@ export function insertRecommendedApprovalSteps(
  */
 export function getLiveExecutionGovernanceBlocker(plan: {
   steps: Array<{ defId: string; name: string; config: Record<string, string> }>;
-}): string | null {
+}, options: { approvalResume?: boolean } = {}): string | null {
   const approvalIndex = plan.steps.findIndex((step) => step.defId === "logic.approval");
-  if (approvalIndex >= 0) {
+  if (approvalIndex === 0) {
+    return "Live execution blocked before any workflow step: an approval needs at least one step before it. No workflow step or external side effect was attempted.";
+  }
+  if (approvalIndex > 0 && !options.approvalResume) {
     return `Live execution blocked before any workflow step: approval node at step ${approvalIndex + 1} has no durable pause/resume continuation handler. A configured reviewer is not an execution decision. No workflow step or external side effect was attempted.`;
   }
 

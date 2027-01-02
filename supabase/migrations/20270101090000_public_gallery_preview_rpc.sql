@@ -1,5 +1,11 @@
 -- Expose only sanitized structure for explicitly published community gallery items.
 -- The underlying automations table remains owner-only under RLS.
+-- The publish columns only existed on the old hosted database, so this file
+-- failed on a new project.
+alter table public.automations
+  add column if not exists is_published boolean not null default false,
+  add column if not exists published_at timestamptz;
+
 create or replace function public.list_public_gallery()
 returns table (
   id uuid,
