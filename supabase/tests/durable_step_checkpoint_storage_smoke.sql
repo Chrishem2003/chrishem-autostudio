@@ -163,7 +163,9 @@ reset role;
 do $$
 begin
   if (select count(*) from public.execution_step_checkpoints
-      where execution_job_id = '20000000-0000-4000-8000-000000000011') <> 2 then
-    raise exception 'Expected independent checkpoints for both run attempts';
+      where automation_id = '10000000-0000-4000-8000-000000000011') <> 2
+    or (select count(distinct execution_job_id) from public.execution_step_checkpoints
+      where automation_id = '10000000-0000-4000-8000-000000000011') <> 2 then
+    raise exception 'Expected independent checkpoints for both durable jobs';
   end if;
 end $$;
