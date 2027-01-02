@@ -216,3 +216,19 @@ export function insertRecommendedApprovalSteps(
 
   return result;
 }
+
+
+/**
+ * Live execution gate for the durable worker. Governance findings are not
+ * approvals: a high-impact action without its own configured reviewer gate
+ * must be rejected before a run intent or provider call is created.
+ */
+export function getLiveExecutionGovernanceBlocker(plan: {
+  steps: Array<{ defId: string; name: string; config: Record<string, string> }>;
+}): string | null {
+  const missing = assessWorkflowGovernance(plan).findings.find(
+    (finding) => finding.code === "approval_gate_missing",
+  );
+  if (!missing) return null;
+  return `Live execution blocked before any workflow step: "${missing.title}" at step ${missing.stepIndex + 1}. Configure a scoped reviewer gate. Approval requests are not yet a live pause/resume primitive.`;
+}
