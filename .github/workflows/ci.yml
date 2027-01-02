@@ -96,6 +96,8 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/workflow_usage_append_only_smoke.sql
       - name: Apply transactional credit reservation migration
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101130000_automation_credit_reservations.sql
+      - name: Apply credit settlement run-identity guard
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101280000_bind_credit_settlement_to_run.sql
       - name: Verify credit reservation, settlement and release
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/automation_credit_reservations_smoke.sql
       - name: Provision billing accounts and reconciliation lifecycle
