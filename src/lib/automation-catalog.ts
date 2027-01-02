@@ -239,8 +239,8 @@ const BASE_NODES: Record<string, NodeDef> = {
     label: "Human approval",
     kind: "logic",
     tool: "Core",
-    summary: "Hold until a person approves.",
-    fields: [{ key: "approver", label: "Approver", placeholder: "ops@company.com" }],
+    summary: "Pause the run until you approve it.",
+    fields: [{ key: "note", label: "What to check before approving", placeholder: "Is the refund amount right?" }],
   },
   "ai.classify": {
     id: "ai.classify",
@@ -517,7 +517,7 @@ const BASE_NODES: Record<string, NodeDef> = {
     kind: "output",
     tool: "Core",
     summary: "Write a compliance-ready record of what happened.",
-    fields: [{ key: "note", label: "Note", placeholder: "Approved by {{approver}}" }],
+    fields: [{ key: "note", label: "Note", placeholder: "Optional note" }],
   },
 };
 

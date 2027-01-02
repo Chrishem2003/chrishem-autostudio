@@ -22,6 +22,9 @@ Passing CI is not acceptance, and nothing here authorises a merge or a productio
 ## Checks (tick with date and evidence)
 
 - [x] All migrations apply in filename order on the empty project. 2026-12-31: 14 applied; schema fingerprint matches the repository.
+- [x] 2027-01-02: `20270102090000_one_run_per_attempt.sql` applied, so a retried job can record its next run.
+- [ ] `20270102100000_approvals.sql` applied (needs the owner's approval), then `AUTOSTUDIO_APPROVALS_ENABLED=true`.
+- [ ] Approval on the deployed site: the flow pauses, the inbox shows it, Approve finishes it without repeating steps, Reject stops it.
 - [ ] Sign-up, sign-in and Google sign-in work.
 - [ ] One user cannot read or change another user's automations, runs, connections, wallet or payments.
 - [x] A signed-in user cannot write plans, subscriptions, wallets or payments directly. 2027-01-01: rolled-back SQL test.

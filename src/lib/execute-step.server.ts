@@ -10,7 +10,7 @@ import { getConnectorManifestForNode, validateConnectorActionConfig } from "@/li
 import { isEventTrigger } from "@/lib/event-trigger";
 import { aiStepConfigError, isAiStep } from "@/lib/ai-steps";
 import { runAiStep } from "@/lib/ai-steps.server";
-import { isAiStepsEnabled } from "@/lib/runtime-feature-gates";
+import { isAiStepsEnabled, isApprovalsEnabled } from "@/lib/runtime-feature-gates";
 import type { WorkflowNode } from "@/lib/workflow";
 
 const GMAIL_CONNECTOR = "google_mail";
@@ -30,6 +30,9 @@ export type ExecutedStep = {
 export function liveCapabilityError(node: WorkflowNode): string | null {
   const tool = NODES[node.defId]?.tool;
   if (node.defId === "trigger.schedule" || node.defId === "trigger.manual" || isEventTrigger(node.defId)) return null;
+  if (node.defId === "logic.approval") {
+    return isApprovalsEnabled() ? null : "Approval steps are switched off on this deployment. Keep this flow in Preview until an operator enables them.";
+  }
   if (isAiStep(node.defId)) {
     if (!isAiStepsEnabled()) return "Live AI steps are switched off on this deployment. Keep this flow in Preview until an operator enables them.";
     return aiStepConfigError(node.defId, node.config);

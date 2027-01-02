@@ -11,7 +11,7 @@ price it can predict. No plan guarantees customers or income. The steps below ar
 | Works (once live execution is switched on) | Not built yet |
 |---|---|
 | Schedule, manual start, incoming webhook and website form | Starting a flow from a new email |
-| Filter, Yes/No branch, field mapping | Delay, loop, approval |
+| Filter, Yes/No branch, field mapping, approval (built, switched off until staging passes) | Delay, loop |
 | HTTP request and outgoing webhook | WhatsApp, SMS, mobile money |
 | Messages to Slack, Teams, Discord and similar incoming webhooks | Real connections for most apps in the catalog |
 | Gmail send (needs Google's review for the public) | Google Sheets, CRMs and other app actions |

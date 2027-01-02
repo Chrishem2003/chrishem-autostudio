@@ -15,3 +15,7 @@ export function isOutboundTransportReady(env: RuntimeEnvironment = process.env):
 export function isAiStepsEnabled(env: Record<string, string | undefined> = process.env): boolean {
   return env["AUTOSTUDIO_AI_STEPS_ENABLED"] === "true";
 }
+
+export function isApprovalsEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env["AUTOSTUDIO_APPROVALS_ENABLED"] === "true";
+}

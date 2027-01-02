@@ -3,7 +3,7 @@ import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import { classifyExecutionOutcome } from "@/lib/execution-outcome";
 import { sanitizeExecutionError } from "@/lib/execution-error-sanitizer";
-import { sendFailureAlert } from "@/lib/run-alerts.server";
+import { sendApprovalAlert, sendFailureAlert } from "@/lib/run-alerts.server";
 import { sanitizeRunOutput } from "@/lib/run-output-sanitizer";
 import { executeFlowSteps } from "@/lib/execute-flow-steps.server";
 import { createSupabaseExecutionJobDependencies } from "@/lib/execution-job-queue.server";
@@ -13,6 +13,8 @@ import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
 import type { Workflow } from "@/lib/workflow";
+import { flowDigest, parseResumeState } from "@/lib/approvals";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 const MAX_JOB_RUNTIME_MS = 4 * 60 * 1000;
 
@@ -100,6 +102,28 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             };
           }
 
+          // An approved pause continues the same run from where it stopped.
+          const { data: approval, error: approvalError } = await (supabaseAdmin as unknown as SupabaseClient)
+            .from("approvals")
+            .select("run_id, node_id, flow_digest, state")
+            .eq("job_id", job.id)
+            .eq("status", "approved")
+            .order("decided_at", { ascending: false })
+            .limit(1)
+            .maybeSingle();
+          const digest = flowDigest(plan.nodes, plan.edges);
+          const resume = approval ? parseResumeState(approval.state) : null;
+          if (approvalError || (approval && (!resume || approval.flow_digest !== digest))) {
+            await supabaseAdmin.rpc("release_manual_automation", { _automation_id: automation.id, _lock_token: executionLock });
+            if (approvalError) throw new Error("Could not check for an approval before running.");
+            return {
+              status: "failed" as const,
+              sideEffectCertainty: "not_attempted" as const,
+              error: "The flow was changed after this run asked for approval, so the remaining steps did not run.",
+              retryable: false,
+            };
+          }
+
           let activeRunId: string | null = null;
           let runStartedMs = Date.now();
           try {
@@ -108,19 +132,27 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
           const startedAt = new Date(started).toISOString();
           const triggerType = job.triggerType === "scheduled" ? "schedule" : job.triggerType;
 
-          const { data: run, error: runError } = await supabaseAdmin
-            .from("run_logs")
-            .insert({
-              automation_id: automation.id,
-              execution_job_id: job.id,
-              workspace_id: automation.workspace_id,
-              trigger_type: triggerType,
-              is_dry_run: false,
-              status: "running",
-              started_at: startedAt,
-            })
-            .select("id")
-            .single();
+          const { data: run, error: runError } = approval
+            ? await supabaseAdmin
+              .from("run_logs")
+              .update({ status: "running" })
+              .eq("id", approval.run_id)
+              .eq("status", "waiting" as never)
+              .select("id")
+              .single()
+            : await supabaseAdmin
+              .from("run_logs")
+              .insert({
+                automation_id: automation.id,
+                execution_job_id: job.id,
+                workspace_id: automation.workspace_id,
+                trigger_type: triggerType,
+                is_dry_run: false,
+                status: "running",
+                started_at: startedAt,
+              })
+              .select("id")
+              .single();
 
           if (runError?.message.startsWith("PLAN_LIMIT:")) {
             return {
@@ -140,6 +172,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             edges: plan.edges,
             flowName: workflow.name || automation.name,
             triggerData: job.payload,
+            ...(approval && resume ? { resume, approvedNodeId: approval.node_id as string } : {}),
             userId: automation.user_id,
             mode: "live",
             startedAtMs: started,
@@ -208,6 +241,23 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             },
           });
 
+          if (execution.paused) {
+            const { node, state } = execution.paused;
+            const { data: approvalId, error: pauseError } = await (supabaseAdmin as unknown as SupabaseClient).rpc("pause_for_approval", {
+              _job_id: job.id,
+              _worker_token: job.workerToken,
+              _run_id: run.id,
+              _node_id: node.id,
+              _node_label: node.name,
+              _note: node.config["note"] ?? null,
+              _flow_digest: digest,
+              _state: state,
+            });
+            if (pauseError || !approvalId) throw new Error("The approval request could not be saved. No later steps ran.");
+            await sendApprovalAlert(automation.user_id, workflow.name || automation.name, node.name);
+            return { status: "paused" as const, sideEffectCertainty: "effect_confirmed" as const };
+          }
+
           const finalization = buildRunFinalization({
             steps: execution.steps,
             mode: "live",
@@ -241,6 +291,8 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
               status: "failed" as const,
               sideEffectCertainty,
               error: finalization.errorSummary ?? "Workflow execution failed.",
+              // A retry after approval could repeat steps that ran before the pause.
+              ...(approval ? { retryable: false } : {}),
             };
           }
 

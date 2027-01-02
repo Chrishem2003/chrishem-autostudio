@@ -223,7 +223,7 @@ export const executeAutomationFlow = createServerFn({ method: "POST" })
       .eq("automation_id", row.id)
       .order("started_at", { ascending: false })
       .limit(20);
-    const history = recent ?? [];
+    const history = (recent ?? []).filter((entry) => (entry.status as string) !== "waiting");
     const successful = history.filter((entry) => entry.status === "success").length;
     const health = history.length ? Math.round((successful / history.length) * 100) : 0;
     await context.supabase

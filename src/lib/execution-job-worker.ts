@@ -17,7 +17,8 @@ export interface ClaimedExecutionJob {
 }
 
 export interface ExecutionJobResult {
-  status: "succeeded" | "failed";
+  /** "paused": the executor already parked the job to wait for a person. */
+  status: "succeeded" | "failed" | "paused";
   sideEffectCertainty: SideEffectCertainty;
   error?: string | null;
   retryAt?: string | null;
@@ -43,7 +44,7 @@ export interface ExecutionJobWorkerDependencies {
 
 export type ProcessOneJobResult =
   | { outcome: "empty" }
-  | { outcome: "finished"; jobId: string; status: Exclude<ExecutionJobStatus, "running" | "queued"> | "queued" }
+  | { outcome: "finished"; jobId: string; status: Exclude<ExecutionJobStatus, "running" | "queued"> | "queued" | "awaiting_approval" }
   | { outcome: "lease_lost"; jobId: string }
   | { outcome: "finalization_rejected"; jobId: string };
 
@@ -86,6 +87,8 @@ export async function processOneExecutionJob(
     };
   }
 
+  // Pausing released the lease on purpose, so nothing below applies.
+  if (result.status === "paused") return { outcome: "finished", jobId: job.id, status: "awaiting_approval" };
   if (leaseLost) return { outcome: "lease_lost", jobId: job.id };
 
   let finalStatus: Exclude<ExecutionJobStatus, "running">;

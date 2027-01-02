@@ -18,6 +18,7 @@ import {
 import { explainFailure } from "@/lib/assist.functions";
 import { detectConflicts } from "@/lib/conflicts";
 import { cn } from "@/lib/utils";
+import { Approvals } from "@/components/Approvals";
 import { setPublished } from "@/lib/gallery.functions";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
@@ -34,14 +35,14 @@ export const Route = createFileRoute("/_authenticated/workspace")({
   component: Workspace,
 });
 
-type Section = "automations" | "runs" | "integrations";
+type Section = "automations" | "approvals" | "runs" | "integrations";
 
 function healthTone(h: number) {
   return h >= 80 ? "text-primary" : h >= 50 ? "text-foreground" : "text-destructive";
 }
 
 function Workspace() {
-  const [section, setSection] = useState<Section>("automations");
+  const [section, setSection] = useState<Section>(() => (typeof window !== "undefined" && window.location.hash === "#approvals" ? "approvals" : "automations"));
   const { user } = Route.useRouteContext();
   const qc = useQueryClient();
   const navigate = useNavigate();
@@ -61,6 +62,7 @@ function Workspace() {
           {(
             [
               ["automations", "My Automations"],
+              ["approvals", "Approvals"],
               ["runs", "Run History"],
               ["integrations", "Integrations"],
             ] as const
@@ -80,11 +82,12 @@ function Workspace() {
       <main className="min-w-0 flex-1 p-4 md:p-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-xl font-semibold">
-            {section === "automations" ? "My Automations" : section === "runs" ? "Run History" : "Integrations"}
+            {section === "automations" ? "My Automations" : section === "runs" ? "Run History" : section === "approvals" ? "Approvals" : "Integrations"}
           </h1>
           <Link to="/" className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">+ New Automation</Link>
         </div>
         {section === "automations" && <Automations />}
+        {section === "approvals" && <Approvals />}
         {section === "runs" && <Runs />}
         {section === "integrations" && <Integrations />}
       </main>

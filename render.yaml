@@ -23,4 +23,5 @@ services:
       - { key: AUTOSTUDIO_DURABLE_QUEUE_ENABLED, value: "false" }
       - { key: AUTOSTUDIO_OUTBOUND_TRANSPORT_READY, value: "false" }
       - { key: AUTOSTUDIO_AI_STEPS_ENABLED, value: "false" }
+      - { key: AUTOSTUDIO_APPROVALS_ENABLED, value: "false" }
       # Paddle, AI and Google keys are added later in the dashboard, one feature at a time.

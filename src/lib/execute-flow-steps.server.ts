@@ -3,12 +3,17 @@ import { classifyExecutionOutcome } from "@/lib/execution-outcome";
 import { executeStep, type ExecutionMode, type ExecutedStep } from "@/lib/execute-step.server";
 import type { WorkflowEdge, WorkflowNode } from "@/lib/workflow";
 import { isEventTrigger, triggerFields } from "@/lib/event-trigger";
+import { APPROVAL_STEP } from "@/lib/approvals";
 import { bindConditionTokens } from "@/lib/condition-binding";
 import { resolveStepConfig, type SafeStepOutput } from "@/lib/runtime-data-mapping";
 import { guaranteedSteps, validateStepMappings } from "@/lib/validate-step-mappings";
 import { sanitizeStepOutputs } from "@/lib/safe-step-outputs";
 
 export interface StepIntent { id: string; }
+export type BranchOutcome = "yes" | "no" | "stop" | "all";
+export interface ResumeState {
+  completed: { nodeId: string; outcome: BranchOutcome; outputs?: SafeStepOutput }[];
+}
 export interface ExecuteFlowStepsInput {
   /** Steps in execution order. */
   nodes: WorkflowNode[];
@@ -22,12 +27,21 @@ export interface ExecuteFlowStepsInput {
   execute?: typeof executeStep;
   /** Data posted to the flow's incoming link, if that is what started it. */
   triggerData?: unknown;
+  /** Steps already finished before a pause. They are restored, never run again. */
+  resume?: ResumeState;
+  /** The approval step the owner has just approved. Any other approval step pauses. */
+  approvedNodeId?: string;
   persistIntent: (node: WorkflowNode, index: number) => Promise<StepIntent | null>;
   persistOutcome: (intentId: string, step: ExecutedStep, outcomeState: ReturnType<typeof classifyExecutionOutcome>) => Promise<boolean>;
   onUnexpectedError?: (node: WorkflowNode, error: unknown) => void;
   onPersistenceError?: (stage: "intent" | "outcome", node: WorkflowNode) => void;
 }
-export interface ExecuteFlowStepsResult { steps: ExecutedStep[]; failed: boolean; }
+export interface ExecuteFlowStepsResult {
+  steps: ExecutedStep[];
+  failed: boolean;
+  /** Set when a live run stopped at an approval step and needs a decision. */
+  paused?: { node: WorkflowNode; state: ResumeState };
+}
 
 /** Shared graph traversal with full-flow mapping validation before any executor is called. */
 export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<ExecuteFlowStepsResult> {
@@ -47,6 +61,11 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
       return outcome === "all" || outcome === "preview" || (outcome !== undefined && outcome === edge.branch);
     });
   };
+
+  for (const done of input.resume?.completed ?? []) {
+    completed.set(done.nodeId, done.outcome);
+    if (done.outputs) priorOutputs[done.nodeId] = done.outputs;
+  }
 
   const guaranteed = guaranteedSteps(input.nodes, edges);
   const mappingError = validateStepMappings(input.nodes, edges);
@@ -81,7 +100,16 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
   for (let index = 0; index < input.nodes.length; index++) {
     const node = input.nodes[index]!;
     if (steps.some((step) => step.status === "failed")) break;
-    if (!isReached(node.id)) continue;
+    if (completed.has(node.id) || !isReached(node.id)) continue;
+
+    const isApproval = node.defId === APPROVAL_STEP && input.mode === "live";
+    if (isApproval && input.approvedNodeId !== node.id) {
+      const state: ResumeState = { completed: [...completed].map(([nodeId, outcome]) => ({
+        nodeId, outcome: outcome as BranchOutcome,
+        ...(priorOutputs[nodeId] ? { outputs: priorOutputs[nodeId] } : {}),
+      })) };
+      return { steps, failed: false, paused: { node, state } };
+    }
 
     let intent: StepIntent | null;
     try { intent = await input.persistIntent(node, index); } catch { intent = null; }
@@ -96,6 +124,8 @@ export async function executeFlowSteps(input: ExecuteFlowStepsInput): Promise<Ex
     if (Date.now() - input.startedAtMs >= input.maxRuntimeMs) {
       step = { nodeId: node.id, label: node.name.slice(0, 160), status: "failed", ms: 0,
         detail: "The flow exceeded its execution budget. No action was attempted for this step; remaining steps were halted." };
+    } else if (isApproval) {
+      step = { nodeId: node.id, label: node.name.slice(0, 160), status: "success", ms: 0, detail: "Approved by the flow owner." };
     } else {
       const isCondition = node.defId === "logic.filter" || node.defId === "logic.branch";
       // Condition tokens are bound as opaque values so upstream text can never

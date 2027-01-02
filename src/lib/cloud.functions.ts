@@ -391,7 +391,7 @@ export const recordRun = createServerFn({ method: "POST" })
       .eq("automation_id", data.automationId)
       .order("started_at", { ascending: false })
       .limit(20);
-    const rows = recent ?? [];
+    const rows = (recent ?? []).filter((r) => (r.status as string) !== "waiting");
     const ok = rows.filter((r) => r.status === "success" || r.status === "dry_run").length;
     const health = rows.length ? Math.round((ok / rows.length) * 100) : 100;
 
