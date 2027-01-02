@@ -67,7 +67,12 @@ export function assessWorkflowGovernance(plan: {
     const communication = /email|gmail|slack|sms|whatsapp|message/.test(id);
     const externalDataTransfer = isWebhookOutput;
     const mutatingHttp = step.defId === "action.http" && ["POST", "PUT", "PATCH", "DELETE"].includes(method);
-    const approvalBefore = approvalIndexes.some((index) => index < stepIndex);
+    // A generic approval anywhere earlier in the flow is not sufficient.
+    // Require a configured reviewer gate immediately before this action so
+    // one approval cannot silently authorize unrelated later side effects.
+    const previousStep = plan.steps[stepIndex - 1];
+    const approvalBefore = previousStep?.defId === "logic.approval" &&
+      Boolean(previousStep.config["approver"]?.trim());
     let stepRequiresApproval = false;
 
     if (destructive) {
@@ -143,8 +148,8 @@ export function assessWorkflowGovernance(plan: {
         "approval_gate_missing",
         "high",
         "Approval step not found before this action",
-        "The current draft has no earlier human-approval step protecting this action.",
-        "Insert and configure a Human approval step before this action. This recommendation does not itself enforce approval.",
+        "No configured Human approval step immediately precedes this action. An earlier or unconfigured approval does not scope authorization to this side effect.",
+        "Insert and configure an authorized reviewer immediately before this action. This recommendation does not itself enforce approval.",
       );
     }
   }
@@ -189,19 +194,18 @@ export function insertRecommendedApprovalSteps(
       .map((finding) => finding.stepIndex),
   );
   const result: GovernanceDraftStep[] = [];
-  let approvalSeen = false;
-
   for (let index = 0; index < steps.length; index += 1) {
     const step = steps[index]!;
-    if (step.defId === "logic.approval") approvalSeen = true;
-    if (missingApprovalIndexes.has(index) && !approvalSeen) {
+    const previous = result[result.length - 1];
+    const previousIsConfiguredApproval = previous?.defId === "logic.approval" &&
+      Boolean(previous.config["approver"]?.trim());
+    if (missingApprovalIndexes.has(index) && !previousIsConfiguredApproval) {
       result.push({
         defId: "logic.approval",
         name: NODES["logic.approval"]?.label ?? "Human approval",
         config: {},
-        reason: "Recommended safety gate inserted before a high-impact external action.",
+        reason: "Recommended scoped safety gate. Configure an authorized reviewer before activation.",
       });
-      approvalSeen = true;
     }
     result.push({
       defId: step.defId,
