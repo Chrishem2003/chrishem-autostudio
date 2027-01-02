@@ -226,9 +226,14 @@ export function insertRecommendedApprovalSteps(
 export function getLiveExecutionGovernanceBlocker(plan: {
   steps: Array<{ defId: string; name: string; config: Record<string, string> }>;
 }): string | null {
+  const approvalIndex = plan.steps.findIndex((step) => step.defId === "logic.approval");
+  if (approvalIndex >= 0) {
+    return `Live execution blocked before any workflow step: approval node at step ${approvalIndex + 1} has no durable pause/resume continuation handler. A configured reviewer is not an execution decision. No workflow step or external side effect was attempted.`;
+  }
+
   const missing = assessWorkflowGovernance(plan).findings.find(
     (finding) => finding.code === "approval_gate_missing",
   );
   if (!missing) return null;
-  return `Live execution blocked before any workflow step: "${missing.title}" at step ${missing.stepIndex + 1}. Configure a scoped reviewer gate. Approval requests are not yet a live pause/resume primitive.`;
+  return `Live execution blocked before any workflow step: "${missing.title}" at step ${missing.stepIndex + 1}. Configure a scoped reviewer gate. No workflow step or external side effect was attempted.`;
 }
