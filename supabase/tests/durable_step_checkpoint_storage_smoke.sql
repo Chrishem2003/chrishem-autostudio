@@ -115,12 +115,24 @@ begin
   end if;
 end $$;
 
--- A second run attempt for the same durable job receives its own checkpoint.
+-- A second durable job for the same automation receives an independent checkpoint.
+-- run_logs intentionally has one audit run per queue job; retries of that job
+-- reconcile against the same run rather than creating an ambiguous second run.
+insert into public.execution_jobs (
+  id, automation_id, requested_by, trigger_type, idempotency_key,
+  payload, status, attempts, max_attempts, worker_token, locked_until
+) values (
+  '20000000-0000-4000-8000-000000000012',
+  '10000000-0000-4000-8000-000000000011',
+  '00000000-0000-4000-8000-000000000011',
+  'manual', 'checkpoint-test-job-2', '{}'::jsonb, 'running', 1, 3,
+  '50000000-0000-4000-8000-000000000012', now() + interval '5 minutes'
+);
 insert into public.run_logs (id, automation_id, execution_job_id, status)
 values (
   '30000000-0000-4000-8000-000000000012',
   '10000000-0000-4000-8000-000000000011',
-  '20000000-0000-4000-8000-000000000011',
+  '20000000-0000-4000-8000-000000000012',
   'running'
 );
 insert into public.run_step_logs (id, run_id, step_index, node_id, status, outcome_state)
@@ -135,23 +147,25 @@ declare
   _saved boolean;
 begin
   _saved := public.persist_execution_step_checkpoint(
-    '20000000-0000-4000-8000-000000000011',
-    '50000000-0000-4000-8000-000000000011',
+    '20000000-0000-4000-8000-000000000012',
+    '50000000-0000-4000-8000-000000000012',
     '30000000-0000-4000-8000-000000000012',
     '40000000-0000-4000-8000-000000000013',
     0, 'step-one', repeat('b', 64),
     '{"step-one":{"accepted":true}}'::jsonb,
-    '{"detail":"Confirmed on retry run","outcomeState":"confirmed"}'::jsonb,
+    '{"detail":"Confirmed on independent job","outcomeState":"confirmed"}'::jsonb,
     90
   );
-  if not _saved then raise exception 'Second run attempt checkpoint was rejected'; end if;
+  if not _saved then raise exception 'Independent job checkpoint was rejected'; end if;
 end $$;
 reset role;
 
 do $$
 begin
   if (select count(*) from public.execution_step_checkpoints
-      where execution_job_id = '20000000-0000-4000-8000-000000000011') <> 2 then
-    raise exception 'Expected independent checkpoints for both run attempts';
+      where automation_id = '10000000-0000-4000-8000-000000000011') <> 2
+    or (select count(distinct execution_job_id) from public.execution_step_checkpoints
+      where automation_id = '10000000-0000-4000-8000-000000000011') <> 2 then
+    raise exception 'Expected independent checkpoints for both durable jobs';
   end if;
 end $$;

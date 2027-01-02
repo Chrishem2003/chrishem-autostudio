@@ -642,6 +642,33 @@ export type Database = {
         };
         Returns: boolean;
       };
+      claim_execution_step_action: {
+        Args: {
+          _job_id: string;
+          _worker_token: string;
+          _run_id: string;
+          _step_index: number;
+          _node_id: string;
+          _workflow_digest: string;
+          _action_digest: string;
+          _idempotency_key: string;
+          _provider_key: string;
+        };
+        Returns: { disposition: string; provider_receipt: Json }[];
+      };
+      finalize_execution_step_action: {
+        Args: {
+          _job_id: string;
+          _worker_token: string;
+          _run_id: string;
+          _workflow_digest: string;
+          _step_index: number;
+          _action_digest: string;
+          _state: string;
+          _provider_receipt: Json;
+        };
+        Returns: boolean;
+      };
     }
     Enums: {
       automation_status: "draft" | "live" | "paused"
