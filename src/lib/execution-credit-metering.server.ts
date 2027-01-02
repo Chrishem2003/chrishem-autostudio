@@ -8,12 +8,38 @@ export interface CreditReservation {
   credits: number;
 }
 
-/** Only known external/provider actions are reserved. Local logic and triggers are free. */
-export function estimateWorkflowCredits(nodes: readonly WorkflowNode[]): number {
-  return nodes.filter((node) =>
-    node.defId.startsWith("action.") || node.defId === "output.webhook" ||
+/**
+ * Classifies billable work from trusted node definitions, never from user
+ * supplied credit weights. AI steps use the base AI-generation unit until a
+ * provider/model-specific server pricing policy is configured.
+ */
+export function billableKindForNode(node: WorkflowNode): BillableAction["kind"] | null {
+  if (node.defId.startsWith("ai.")) return "ai_generation";
+  if (
+    node.defId.startsWith("action.") ||
+    node.defId === "output.webhook" ||
     (node.defId.startsWith("app.") && node.defId.includes(".create."))
-  ).length;
+  ) return "external_action";
+  return null;
+}
+
+/** Reserve one base credit for each possible billable action/generation. */
+export function estimateWorkflowCredits(nodes: readonly WorkflowNode[]): number {
+  return nodes.filter((node) => billableKindForNode(node) !== null).length;
+}
+
+/** Build settlement facts from successful executed steps only. */
+export function buildBillableActions(
+  steps: readonly ExecutedStep[],
+  nodes: readonly WorkflowNode[],
+): BillableAction[] {
+  const kindByNodeId = new Map(
+    nodes.map((node) => [node.id, billableKindForNode(node)] as const),
+  );
+  return steps.flatMap((step) => {
+    const kind = kindByNodeId.get(step.nodeId);
+    return kind ? [{ kind, successful: step.status === "success" }] : [];
+  });
 }
 
 /**
@@ -49,13 +75,7 @@ export async function settleWorkflowCredits(input: {
   steps: readonly ExecutedStep[];
   nodes: readonly WorkflowNode[];
 }): Promise<number> {
-  const billableIds = new Set(input.nodes.filter((node) =>
-    node.defId.startsWith("action.") || node.defId === "output.webhook" ||
-    (node.defId.startsWith("app.") && node.defId.includes(".create."))
-  ).map((node) => node.id));
-  const actions: BillableAction[] = input.steps
-    .filter((step) => billableIds.has(step.nodeId))
-    .map((step) => ({ kind: "external_action", successful: step.status === "success" }));
+  const actions = buildBillableActions(input.steps, input.nodes);
   const actualCredits = creditsForSuccessfulActions(actions);
   const { data, error } = await supabaseAdmin.rpc("settle_automation_credits", {
     p_user_id: input.userId,
