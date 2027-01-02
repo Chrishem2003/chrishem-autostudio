@@ -84,7 +84,25 @@ export async function persistExecutionApprovalPause(input: ApprovalPauseInput): 
     .single();
 
   if (error || !approval || typeof approval.id !== "string") {
-    throw new Error("The approval request could not be durably recorded.");
+    // The insert may have committed while its response was lost. Reconcile the
+    // unique job/step identity before failing so a retry cannot create a second
+    // approval or strand a valid pending request.
+    const { data: existing, error: readError } = await admin
+      .from("execution_approval_requests")
+      .select("id, run_id, status, workflow_digest, checkpoint_version, node_id")
+      .eq("execution_job_id", input.executionJobId)
+      .eq("step_index", input.stepIndex)
+      .maybeSingle();
+    if (!readError && existing
+      && existing.run_id === input.runId
+      && existing.status === "pending"
+      && existing.workflow_digest === input.workflowDigest
+      && existing.checkpoint_version === checkpoint.checkpoint_version
+      && existing.node_id === input.node.id
+      && typeof existing.id === "string") {
+      return existing.id;
+    }
+    throw new Error("The approval request could not be durably recorded or reconciled.");
   }
   return approval.id;
 }
