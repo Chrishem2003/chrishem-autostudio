@@ -656,6 +656,19 @@ export type Database = {
         };
         Returns: { disposition: string; provider_receipt: Json }[];
       };
+      authorize_execution_approval_resume: {
+        Args: { _approval_request_id: string };
+        Returns: boolean;
+      };
+      seed_execution_approval_continuation: {
+        Args: {
+          _approval_request_id: string;
+          _job_id: string;
+          _worker_token: string;
+          _new_run_id: string;
+        };
+        Returns: { next_step_index: number; prior_outputs: Json }[];
+      };
       finalize_execution_step_action: {
         Args: {
           _job_id: string;
