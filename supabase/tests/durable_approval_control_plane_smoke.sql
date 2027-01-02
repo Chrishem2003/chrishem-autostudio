@@ -155,3 +155,56 @@ begin
   end;
 end $$;
 reset role;
+
+
+-- Expired approvals are closed by a bounded service lifecycle and leave evidence.
+insert into public.execution_approval_requests (
+  id, automation_id, execution_job_id, step_index, requested_by, assigned_to,
+  title, summary, expires_at
+) values (
+  '40000000-0000-4000-8000-000000000003',
+  '10000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  4, '00000000-0000-4000-8000-000000000001',
+  '00000000-0000-4000-8000-000000000001',
+  'Review expired request', 'This approval should expire without a decision.',
+  now() - interval '5 minutes'
+);
+
+do $$
+declare
+  _expired integer;
+begin
+  _expired := public.expire_execution_approval_requests(10);
+  if _expired <> 1 then
+    raise exception 'Expiry worker should expire exactly one overdue approval, got %', _expired;
+  end if;
+  if not exists (
+    select 1 from public.execution_approval_requests
+     where id = '40000000-0000-4000-8000-000000000003'
+       and status = 'expired'
+       and decided_by is null
+       and decided_at is not null
+  ) then
+    raise exception 'Expired approval did not persist a terminal expiry state';
+  end if;
+  if (select count(*) from public.execution_approval_events
+      where approval_request_id = '40000000-0000-4000-8000-000000000003'
+        and event_type = 'expired') <> 1 then
+    raise exception 'Approval expiry event was not recorded exactly once';
+  end if;
+  if public.expire_execution_approval_requests(10) <> 0 then
+    raise exception 'Expiry lifecycle must be idempotent for already-expired requests';
+  end if;
+end $$;
+
+do $$
+begin
+  begin
+    perform public.expire_execution_approval_requests(501);
+    raise exception 'Oversized expiry batch unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm = 'Oversized expiry batch unexpectedly succeeded' then raise; end if;
+    if sqlerrm <> 'Approval expiry batch size must be between 1 and 500' then raise; end if;
+  end;
+end $$;
