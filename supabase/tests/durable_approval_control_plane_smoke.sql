@@ -58,7 +58,7 @@ insert into public.execution_approval_requests (
 );
 
 -- A stale cursor or changed workflow digest cannot create an executable approval.
-do $
+do $$
 begin
   begin
     insert into public.execution_approval_requests (
@@ -83,9 +83,9 @@ begin
     if sqlerrm = 'Stale approval checkpoint unexpectedly succeeded' then raise; end if;
     if sqlerrm <> 'Approval request does not match the current durable workflow checkpoint' then raise; end if;
   end;
-end $;
+end $$;
 
-do $
+do $$
 begin
   if (select count(*) from public.execution_approval_events
       where approval_request_id = '40000000-0000-4000-8000-000000000001'
