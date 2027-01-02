@@ -122,7 +122,7 @@ begin
   end;
 end $$;
 
-do $
+do $$
 begin
   if (select count(*) from public.execution_approval_events
       where approval_request_id = '40000000-0000-4000-8000-000000000001'
@@ -149,7 +149,7 @@ end $$;
 -- A different signed-in user cannot read or decide this request.
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000002', false);
-do $
+do $$
 begin
   if (select count(*) from public.execution_approval_requests
       where id = '40000000-0000-4000-8000-000000000001') <> 0 then
@@ -166,7 +166,7 @@ update public.execution_approval_requests
  where id = '40000000-0000-4000-8000-000000000001';
 reset role;
 
-do $
+do $$
 begin
   if not exists (
     select 1 from public.execution_approval_requests
@@ -193,7 +193,7 @@ update public.execution_approval_requests
  where id = '40000000-0000-4000-8000-000000000001';
 reset role;
 
-do $
+do $$
 begin
   if (select status from public.execution_approval_requests
       where id = '40000000-0000-4000-8000-000000000001') <> 'approved' then
@@ -219,7 +219,7 @@ insert into public.execution_approval_requests (
 );
 set role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-4000-8000-000000000001', false);
-do $
+do $$
 begin
   begin
     update public.execution_approval_requests
@@ -247,7 +247,7 @@ insert into public.execution_approval_requests (
   now() - interval '5 minutes'
 );
 
-do $
+do $$
 declare
   _expired integer;
 begin
@@ -275,7 +275,7 @@ begin
   end if;
 end $$;
 
-do $
+do $$
 begin
   begin
     perform public.expire_execution_approval_requests(501);
