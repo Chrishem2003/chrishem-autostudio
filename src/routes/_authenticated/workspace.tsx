@@ -20,6 +20,7 @@ import { detectConflicts } from "@/lib/conflicts";
 import { cn } from "@/lib/utils";
 import { setPublished } from "@/lib/gallery.functions";
 import { createPaddleCustomerPortalSession, getCustomerBillingSnapshot } from "@/lib/billing.functions";
+import { buildRecoveryQueue } from "@/lib/execution-recovery-center";
 
 export const Route = createFileRoute("/_authenticated/workspace")({
   head: () => ({
@@ -35,7 +36,7 @@ export const Route = createFileRoute("/_authenticated/workspace")({
   component: Workspace,
 });
 
-type Section = "automations" | "runs" | "integrations" | "billing";
+type Section = "automations" | "runs" | "recovery" | "integrations" | "billing";
 
 function healthTone(h: number) {
   return h >= 80 ? "text-primary" : h >= 50 ? "text-foreground" : "text-destructive";
@@ -63,6 +64,7 @@ function Workspace() {
             [
               ["automations", "My Automations"],
               ["runs", "Run History"],
+              ["recovery", "Recovery Center"],
               ["integrations", "Integrations"],
               ["billing", "Plan & Usage"],
             ] as const
@@ -82,12 +84,13 @@ function Workspace() {
       <main className="min-w-0 flex-1 p-4 md:p-6">
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
           <h1 className="font-display text-xl font-semibold">
-            {section === "automations" ? "My Automations" : section === "runs" ? "Run History" : "Integrations"}
+            {section === "automations" ? "My Automations" : section === "runs" ? "Run History" : section === "recovery" ? "Recovery Center" : section === "integrations" ? "Integrations" : "Plan & Usage"}
           </h1>
           <Link to="/" className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground">+ New Automation</Link>
         </div>
         {section === "automations" && <Automations />}
         {section === "runs" && <Runs />}
+        {section === "recovery" && <RecoveryCenter />}
         {section === "integrations" && <Integrations />}
         {section === "billing" && <Billing />}
       </main>
@@ -225,6 +228,59 @@ function Runs() {
         </div>
       ))}
     </div>
+  );
+}
+
+function RecoveryCenter() {
+  const list = useServerFn(listRuns);
+  const q = useQuery({ queryKey: ["runs"], queryFn: () => list(), refetchInterval: 30_000 });
+  const items = buildRecoveryQueue(q.data ?? []);
+
+  if (q.isLoading) return <p className="text-sm text-muted-foreground">Loading recovery evidence…</p>;
+  if (q.error) return <p className="text-sm text-destructive">Couldn't load recovery evidence. <button onClick={() => q.refetch()} className="underline">Try again</button></p>;
+
+  return (
+    <section className="space-y-4">
+      <div className="rounded-xl border border-border bg-surface p-4">
+        <p className="font-medium">Safe recovery queue</p>
+        <p className="mt-1 text-sm text-muted-foreground">
+          This view identifies interrupted runs and uncertain external outcomes from your recent run history.
+          It is read-only: it will not retry actions or resume workflows.
+        </p>
+        <div className="mt-3 flex flex-wrap gap-4 text-sm">
+          <span><strong className="text-destructive">{items.filter((item) => item.severity === "critical").length}</strong> uncertain external outcomes</span>
+          <span><strong>{items.filter((item) => item.category === "worker_lease_review").length}</strong> worker interruptions</span>
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-border p-8 text-center">
+          <p className="font-medium">No recovery cases in recent run history</p>
+          <p className="mt-1 text-sm text-muted-foreground">Cases appear here when a run needs review or an external action outcome is uncertain.</p>
+        </div>
+      ) : items.map((item) => (
+        <article key={item.id} className="rounded-xl border border-border bg-surface p-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className={cn("rounded-md border px-2 py-1 text-xs font-semibold", item.severity === "critical" ? "border-destructive/50 text-destructive" : "border-amber-500/50 text-amber-700 dark:text-amber-300")}>
+                {item.severity === "critical" ? "Verify before retry" : "Review required"}
+              </span>
+              <span className="mono-label">{item.status}</span>
+            </div>
+            <span className="mono-label">{new Date(item.startedAt).toLocaleString()}</span>
+          </div>
+          <h2 className="mt-3 font-semibold">{item.title}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{item.explanation}</p>
+          {item.affectedSteps.length > 0 && (
+            <div className="mt-3">
+              <p className="mono-label">Affected steps</p>
+              <ul className="mt-1 list-inside list-disc text-sm">{item.affectedSteps.map((step, index) => <li key={index}>{step}</li>)}</ul>
+            </div>
+          )}
+          {item.errorSummary && <p className="mt-3 rounded-lg bg-muted/50 p-2 text-xs">{item.errorSummary}</p>}
+          <p className="mt-3 text-xs text-muted-foreground">Run reference: {item.id}</p>
+        </article>
+      ))}
+    </section>
   );
 }
 
