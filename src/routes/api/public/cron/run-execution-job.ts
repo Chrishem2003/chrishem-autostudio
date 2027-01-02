@@ -12,6 +12,7 @@ import { buildRunFinalization } from "@/lib/run-finalization";
 import { preparePersistedExecutionPlan } from "@/lib/prepare-execution-plan";
 import { isDurableQueueEnabled } from "@/lib/runtime-feature-gates";
 import { executeStep, livePreflightError } from "@/lib/execute-step.server";
+import { executeStepWithDurableReceipt } from "@/lib/execution-action-receipts.server";
 import { recordWorkflowUsage } from "@/lib/workflow-usage.server";
 import { estimateWorkflowCredits, reserveWorkflowCredits, settleWorkflowCredits } from "@/lib/execution-credit-metering.server";
 import type { Workflow } from "@/lib/workflow";
@@ -187,7 +188,25 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
               if (!alive) {
                 throw new Error("Execution lease was lost; stop before starting another external action.");
               }
-              return executeStep(args);
+              const stepIndex = plan.nodes.findIndex((candidate) => candidate.id === args.node.id);
+              if (stepIndex < 0) {
+                throw new Error("The executing node is not part of the validated workflow plan.");
+              }
+              return executeStepWithDurableReceipt({
+                identity: {
+                  jobId: job.id,
+                  workerToken: job.workerToken,
+                  runId: run.id,
+                  workflowDigest,
+                  stepIndex,
+                },
+                node: args.node,
+                flowName: args.flowName,
+                userId: args.userId,
+                mode: args.mode,
+                ...(args.values ? { values: args.values } : {}),
+                execute: executeStep,
+              });
             },
             persistIntent: async (node, index) => {
               const alive = await heartbeat();
