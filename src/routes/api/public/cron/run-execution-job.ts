@@ -6,6 +6,7 @@ import { classifyExecutionOutcome } from "@/lib/execution-outcome";
 import { sanitizeExecutionError } from "@/lib/execution-error-sanitizer";
 import { sanitizeRunOutput } from "@/lib/run-output-sanitizer";
 import { executeFlowSteps } from "@/lib/execute-flow-steps.server";
+import { persistExecutionApprovalPause } from "@/lib/execution-approval-request.server";
 import { createSupabaseExecutionJobDependencies } from "@/lib/execution-job-queue.server";
 import { processOneExecutionJob } from "@/lib/execution-job-worker";
 import { buildRunFinalization } from "@/lib/run-finalization";
@@ -194,6 +195,7 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             userId: automation.user_id,
             executionJobId: job.id,
             estimatedCredits: estimateWorkflowCredits(plan.nodes),
+            executionRunId: run.id,
           });
 
           const execution = await executeFlowSteps({
@@ -203,6 +205,22 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             mode: "live",
             startedAtMs: started,
             maxRuntimeMs: MAX_JOB_RUNTIME_MS,
+            pauseBeforeExecute: async ({ node, index, priorOutputs }) => {
+              if (node.defId !== "logic.approval") return false;
+              await persistExecutionApprovalPause({
+                automationId: automation.id,
+                executionJobId: job.id,
+                runId: run.id,
+                requesterId: automation.user_id,
+                workspaceId: automation.workspace_id,
+                workflowDigest,
+                node,
+                stepIndex: index,
+                priorOutputs,
+                ...(plan.nodes[index + 1] ? { nextNode: plan.nodes[index + 1] } : {}),
+              });
+              return true;
+            },
             execute: async (args) => {
               const alive = await heartbeat();
               if (!alive) {
@@ -323,11 +341,21 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             });
           }
 
-          const finalization = buildRunFinalization({
+          const completedFinalization = buildRunFinalization({
             steps: execution.steps,
             mode: "live",
             startedAtMs: started,
           });
+          // A deliberate approval pause is a terminal run attempt, not a
+          // successful workflow. Keep the approval-node intent running so the
+          // database authorization/continuation guards can verify its identity.
+          const finalization = execution.paused
+            ? {
+                ...completedFinalization,
+                status: "failed" as const,
+                errorSummary: "Execution paused at a persisted human approval checkpoint; no gated or downstream action was attempted.",
+              }
+            : completedFinalization;
           const { error: finishRunError } = await supabaseAdmin
             .from("run_logs")
             .update({
@@ -354,6 +382,16 @@ export const Route = createFileRoute("/api/public/cron/run-execution-job")({
             steps: execution.steps,
             durationMs: finalization.durationMs,
           });
+
+          if (execution.paused) {
+            return {
+              status: "paused" as const,
+              sideEffectCertainty: execution.steps.some((step) => step.status === "success")
+                ? "effect_confirmed" as const
+                : "confirmed_no_effect" as const,
+              error: finalization.errorSummary,
+            };
+          }
 
           if (finalization.status === "failed") {
             const outcomes = execution.steps.map((step) => classifyExecutionOutcome(step.status, step.detail));

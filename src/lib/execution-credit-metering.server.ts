@@ -55,11 +55,15 @@ export async function reserveWorkflowCredits(input: {
   userId: string;
   executionJobId: string;
   estimatedCredits: number;
+  /** Unique persisted run-attempt identity; retries/continuations must not reuse a settled reservation. */
+  executionRunId?: string;
 }): Promise<CreditReservation | null> {
   if (!isCreditEnforcementEnabled() || input.estimatedCredits === 0) return null;
   const { data, error } = await supabaseAdmin.rpc("reserve_automation_credits", {
     p_user_id: input.userId,
-    p_idempotency_key: `execution-job:${input.executionJobId}`,
+    p_idempotency_key: input.executionRunId
+      ? `execution-run:${input.executionRunId}`
+      : `execution-job:${input.executionJobId}`,
     p_credits: input.estimatedCredits,
   });
   if (error || typeof data !== "string") {
