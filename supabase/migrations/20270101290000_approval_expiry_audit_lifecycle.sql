@@ -38,7 +38,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   if tg_op = 'INSERT' then
     if not exists (
@@ -119,7 +119,7 @@ begin
 
   raise exception 'Unsupported approval operation';
 end;
-$;
+$$;
 
 create or replace function public.expire_execution_approval_requests(_batch_size integer default 100)
 returns integer
