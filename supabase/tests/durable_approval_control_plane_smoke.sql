@@ -27,10 +27,20 @@ values (
   'running'
 );
 
+insert into public.execution_step_checkpoints (
+  run_id, execution_job_id, automation_id, workflow_digest,
+  next_step_index, prior_outputs, checkpoint_version
+) values (
+  '30000000-0000-4000-8000-000000000001',
+  '20000000-0000-4000-8000-000000000001',
+  '10000000-0000-4000-8000-000000000001',
+  repeat('c', 64), 2, '{}'::jsonb, 7
+);
+
 insert into public.execution_approval_requests (
   id, automation_id, execution_job_id, run_id, step_index,
   requested_by, assigned_to, title, summary, requested_action,
-  resume_cursor, expires_at
+  resume_cursor, expires_at, workflow_digest, checkpoint_version, node_id
 ) values (
   '40000000-0000-4000-8000-000000000001',
   '10000000-0000-4000-8000-000000000001',
@@ -42,9 +52,38 @@ insert into public.execution_approval_requests (
   'Review outgoing payment',
   'Confirm amount and recipient before sending.',
   '{"amount":"25.00","currency":"USD"}'::jsonb,
-  '{"workflowRevision":"rev-1","nextStepIndex":3}'::jsonb,
-  now() + interval '1 hour'
+  '{"workflowRevision":"rev-1","nextStepIndex":2}'::jsonb,
+  now() + interval '1 hour',
+  repeat('c', 64), 7, 'approval-payment'
 );
+
+-- A stale cursor or changed workflow digest cannot create an executable approval.
+do $$
+begin
+  begin
+    insert into public.execution_approval_requests (
+      id, automation_id, execution_job_id, run_id, step_index,
+      requested_by, assigned_to, title, summary, expires_at,
+      workflow_digest, checkpoint_version, node_id
+    ) values (
+      '40000000-0000-4000-8000-000000000009',
+      '10000000-0000-4000-8000-000000000001',
+      '20000000-0000-4000-8000-000000000001',
+      '30000000-0000-4000-8000-000000000001',
+      3,
+      '00000000-0000-4000-8000-000000000001',
+      '00000000-0000-4000-8000-000000000001',
+      'Stale approval',
+      'This request must not bind to a different cursor.',
+      now() + interval '1 hour',
+      repeat('c', 64), 7, 'approval-stale'
+    );
+    raise exception 'Stale approval checkpoint unexpectedly succeeded';
+  exception when raise_exception then
+    if sqlerrm = 'Stale approval checkpoint unexpectedly succeeded' then raise; end if;
+    if sqlerrm <> 'Approval request does not match the current durable workflow checkpoint' then raise; end if;
+  end;
+end $$;
 
 do $$
 begin

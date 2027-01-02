@@ -146,10 +146,6 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/paddle_adjustment_risk_controls_smoke.sql
       - name: Add durable approval request and decision evidence
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101250000_durable_approval_control_plane.sql
-      - name: Apply auditable approval expiry lifecycle
-        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101290000_approval_expiry_audit_lifecycle.sql
-      - name: Verify approval reviewer authorization and immutable audit evidence
-        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_approval_control_plane_smoke.sql
       - name: Add durable step checkpoint storage
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101260000_durable_step_checkpoint_storage.sql
       - name: Allow one checkpoint per execution run attempt
@@ -160,3 +156,9 @@ jobs:
         run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101270000_provider_action_receipt_ledger.sql
       - name: Verify provider action receipt idempotency and uncertainty fencing
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/provider_action_receipt_ledger_smoke.sql
+      - name: Apply auditable approval expiry lifecycle
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101290000_approval_expiry_audit_lifecycle.sql
+      - name: Bind execution approvals to durable checkpoints
+        run: psql -v ON_ERROR_STOP=1 -f supabase/migrations/20270101300000_bind_approval_requests_to_checkpoints.sql
+      - name: Verify approval reviewer authorization and immutable audit evidence
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/durable_approval_control_plane_smoke.sql
