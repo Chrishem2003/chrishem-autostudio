@@ -1,6 +1,6 @@
 // @ts-nocheck -- Bun's test runner supplies test types at runtime
 import { describe, expect, test } from "bun:test";
-import { assessWorkflowGovernance, insertRecommendedApprovalSteps } from "../workflow-governance";
+import { assessWorkflowGovernance, getLiveExecutionGovernanceBlocker, insertRecommendedApprovalSteps } from "../workflow-governance";
 
 describe("assessWorkflowGovernance", () => {
   test("estimates credits only for billable external actions", () => {
@@ -133,5 +133,42 @@ describe("insertRecommendedApprovalSteps", () => {
     const once = insertRecommendedApprovalSteps(original);
     const twice = insertRecommendedApprovalSteps(once);
     expect(twice.map((step) => step.defId)).toEqual(once.map((step) => step.defId));
+  });
+});
+
+
+describe("getLiveExecutionGovernanceBlocker", () => {
+  test("blocks a high-impact live action before any provider execution when its scoped approval is missing", () => {
+    const blocker = getLiveExecutionGovernanceBlocker({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "action.gmail", name: "Send customer email", config: { to: "customer@example.com" } },
+    ] });
+    expect(blocker).toContain("Live execution blocked before any workflow step");
+    expect(blocker).toContain("Configure a scoped reviewer gate");
+  });
+
+  test("does not block an internal-only workflow", () => {
+    expect(getLiveExecutionGovernanceBlocker({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.filter", name: "Filter", config: { condition: "true" } },
+      { defId: "output.report", name: "Report", config: {} },
+    ] })).toBeNull();
+  });
+
+  test("does not treat a prior unconfigured approval as authorization", () => {
+    const blocker = getLiveExecutionGovernanceBlocker({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Approval", config: {} },
+      { defId: "action.http", name: "Update remote system", config: { method: "PATCH", url: "https://example.com" } },
+    ] });
+    expect(blocker).not.toBeNull();
+  });
+
+  test("allows governance preflight only when each high-impact action has its own configured reviewer gate", () => {
+    expect(getLiveExecutionGovernanceBlocker({ steps: [
+      { defId: "trigger.manual", name: "Manual", config: {} },
+      { defId: "logic.approval", name: "Manager approval", config: { approver: "manager@example.com" } },
+      { defId: "action.gmail", name: "Send email", config: {} },
+    ] })).toBeNull();
   });
 });
