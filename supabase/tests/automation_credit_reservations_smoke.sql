@@ -29,6 +29,17 @@ begin
   end if;
 
   perform public.settle_automation_credits(v_user, v_reservation, 6, null);
+  -- Exact replay is idempotent, but the same reservation/amount cannot be
+  -- attributed to a different workflow run.
+  perform public.settle_automation_credits(v_user, v_reservation, 6, null);
+  begin
+    perform public.settle_automation_credits(
+      v_user, v_reservation, 6, '00000000-0000-4000-8000-000000000099'
+    );
+    raise exception 'settlement replay with a different run ID was accepted';
+  exception when sqlstate '22023' then
+    null;
+  end;
   select * into v_account from public.automation_billing_accounts where user_id = v_user;
   if v_account.available_credits <> 94 or v_account.reserved_credits <> 0 then
     raise exception 'partial settlement did not refund unused credits';
